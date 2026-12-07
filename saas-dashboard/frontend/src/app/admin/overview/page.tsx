@@ -31,7 +31,8 @@ import {
   Loader2,
   DollarSign,
   Menu,
-  X
+  X,
+  Sparkles
 } from "lucide-react"
 import "./overview.css"
 import { api, logout, Project } from "@/lib/api"
@@ -378,7 +379,7 @@ export default function ZoeDashboard() {
         </div>
 
         <div className="sidebar-promo">
-          <div className="rocket">🚀</div>
+          <div className="rocket"><TrendingUp className="h-5 w-5 text-[#00ff66]" /></div>
           <b>
             Build stronger
             <br />
@@ -406,7 +407,7 @@ export default function ZoeDashboard() {
               {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
             <div className="welcome">
-              <div className="wave">👋</div>
+              <div className="wave"><Sparkles className="h-5 w-5 text-[#00ff66]" /></div>
               <div>
                 <h1>Good morning!</h1>
                 <p>Here&apos;s what&apos;s happening across your projects today.</p>
@@ -426,7 +427,7 @@ export default function ZoeDashboard() {
             </Link>
             <Link href="/admin/projects">
               <button className="admin-button cursor-pointer">
-                ♛ <span>Super Admin</span>
+                <ShieldCheck className="h-4 w-4 text-[#00ff66]" /> <span>Super Admin</span>
                 <ChevronDown size={15} />
               </button>
             </Link>

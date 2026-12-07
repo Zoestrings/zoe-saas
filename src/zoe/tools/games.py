@@ -97,9 +97,9 @@ def generate_play_challenge() -> Dict[str, Any]:
     game_id = str(uuid.uuid4())[:8]
 
     text = (
-        f"🎮 **Zoe Web3 Trivia Showdown** 🎮\n\n"
-        f"❓ **Question**:\n{trivia['question']}\n\n"
-        f"Tap an answer below to test your crypto IQ! 🧠⚡"
+        f"**Zoe Web3 Trivia Showdown** \n\n"
+        f"**Question**:\n{trivia['question']}\n\n"
+        f"Tap an answer below to test your crypto IQ! "
     )
 
     # Telegram inline buttons
@@ -272,28 +272,28 @@ def format_prediction_card(pred: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     # Progress bar representation
     yes_blocks = int(round(yes_pct / 10))
     no_blocks = 10 - yes_blocks
-    bar = "🟩" * yes_blocks + "🟥" * no_blocks
+    bar = "" * yes_blocks + "" * no_blocks
 
     lines = [
-        f"🔮 **Zoe Community Prediction Market**",
+        f"**Zoe Community Prediction Market**",
         f"──────────────────────────────",
-        f"❓ **{q}**",
+        f"**{q}**",
         f"",
-        f"📊 **Live Community Odds**:",
+        f"**Live Community Odds**:",
         f"`{bar}`",
-        f"• **🚀 YES**: `{yes_pct}%` ({yes_v} votes)",
-        f"• **📉 NO**: `{no_pct}%` ({no_v} votes)",
+        f"• **YES**: `{yes_pct}%` ({yes_v} votes)",
+        f"• **NO**: `{no_pct}%` ({no_v} votes)",
         f"• **Total Volume**: `{total} votes cast`",
         f"• **Deadline**: `{deadline[:16].replace('T', ' ')} UTC`",
         f"──────────────────────────────",
-        f"Vote below to stake your prediction! 👇",
+        f"Vote below to stake your prediction! ",
     ]
 
     inline_keyboard = {
         "inline_keyboard": [
             [
-                {"text": f"🚀 YES ({yes_pct}%)", "callback_data": f"pm_vote_{p_id}_yes"},
-                {"text": f"📉 NO ({no_pct}%)", "callback_data": f"pm_vote_{p_id}_no"},
+                {"text": f"YES ({yes_pct}%)", "callback_data": f"pm_vote_{p_id}_yes"},
+                {"text": f"NO ({no_pct}%)", "callback_data": f"pm_vote_{p_id}_no"},
             ]
         ]
     }

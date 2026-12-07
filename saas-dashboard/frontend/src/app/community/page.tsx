@@ -267,9 +267,9 @@ export default function CommunityPage() {
               <h3 className="text-2xl font-bold text-white mt-1">
                 {leaderboard.length > 0
                   ? `${(
-                      leaderboard.reduce((acc, c) => acc + (c.win_rate || 0), 0) /
-                      leaderboard.length
-                    ).toFixed(1)}%`
+                    leaderboard.reduce((acc, c) => acc + (c.win_rate || 0), 0) /
+                    leaderboard.length
+                  ).toFixed(1)}%`
                   : "—"}
               </h3>
               <p className="text-[11px] text-neutral-400 mt-0.5">
@@ -304,11 +304,10 @@ export default function CommunityPage() {
       <div className="flex border-b border-neutral-800 gap-2">
         <button
           onClick={() => setActiveTab("predictions")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${
-            activeTab === "predictions"
-              ? "border-[#00ff66] text-[#00ff66]"
-              : "border-transparent text-neutral-400 hover:text-white"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${activeTab === "predictions"
+            ? "border-[#00ff66] text-[#00ff66]"
+            : "border-transparent text-neutral-400 hover:text-white"
+            }`}
         >
           <Vote className="h-4 w-4" />
           Prediction Markets
@@ -316,11 +315,10 @@ export default function CommunityPage() {
 
         <button
           onClick={() => setActiveTab("leaderboard")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${
-            activeTab === "leaderboard"
-              ? "border-[#00ff66] text-[#00ff66]"
-              : "border-transparent text-neutral-400 hover:text-white"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${activeTab === "leaderboard"
+            ? "border-[#00ff66] text-[#00ff66]"
+            : "border-transparent text-neutral-400 hover:text-white"
+            }`}
         >
           <Trophy className="h-4 w-4" />
           Caller Leaderboard
@@ -328,11 +326,10 @@ export default function CommunityPage() {
 
         <button
           onClick={() => setActiveTab("wallet")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${
-            activeTab === "wallet"
-              ? "border-[#00ff66] text-[#00ff66]"
-              : "border-transparent text-neutral-400 hover:text-white"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${activeTab === "wallet"
+            ? "border-[#00ff66] text-[#00ff66]"
+            : "border-transparent text-neutral-400 hover:text-white"
+            }`}
         >
           <Wallet className="h-4 w-4" />
           Wallet Analyzer & Flex
@@ -340,11 +337,10 @@ export default function CommunityPage() {
 
         <button
           onClick={() => setActiveTab("xscorer")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${
-            activeTab === "xscorer"
-              ? "border-[#00ff66] text-[#00ff66]"
-              : "border-transparent text-neutral-400 hover:text-white"
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all ${activeTab === "xscorer"
+            ? "border-[#00ff66] text-[#00ff66]"
+            : "border-transparent text-neutral-400 hover:text-white"
+            }`}
         >
           <XIcon className="h-4 w-4" />
           X / Twitter Scorer
@@ -361,7 +357,7 @@ export default function CommunityPage() {
             </div>
             {voteSuccess && (
               <span className="text-xs font-semibold text-[#00ff66] bg-[#00ff66]/10 border border-[#00ff66]/30 px-3 py-1 rounded-full animate-pulse">
-                ✓ {voteSuccess}
+                {voteSuccess}
               </span>
             )}
           </div>
@@ -433,14 +429,14 @@ export default function CommunityPage() {
                           onClick={() => handleVote(p.id, "yes")}
                           className="bg-[#00ff66]/15 hover:bg-[#00ff66]/25 border border-[#00ff66]/40 text-[#00ff66] font-semibold text-xs h-9"
                         >
-                          {isVoting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "🚀 Vote YES"}
+                          {isVoting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Vote YES"}
                         </Button>
                         <Button
                           disabled={isVoting || p.status !== "active"}
                           onClick={() => handleVote(p.id, "no")}
                           className="bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-400 font-semibold text-xs h-9"
                         >
-                          {isVoting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "📉 Vote NO"}
+                          {isVoting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Vote NO"}
                         </Button>
                       </div>
                     </CardContent>
@@ -466,11 +462,10 @@ export default function CommunityPage() {
                 <button
                   key={t}
                   onClick={() => setTimeframe(t)}
-                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
-                    timeframe === t
-                      ? "bg-[#00ff66] text-black shadow-md shadow-[#00ff66]/20"
-                      : "text-neutral-400 hover:text-white"
-                  }`}
+                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${timeframe === t
+                    ? "bg-[#00ff66] text-black shadow-md shadow-[#00ff66]/20"
+                    : "text-neutral-400 hover:text-white"
+                    }`}
                 >
                   {t.toUpperCase()}
                 </button>
@@ -507,48 +502,47 @@ export default function CommunityPage() {
                     </TableRow>
                   ) : (
                     leaderboard.map((caller, idx) => {
-                    const medals = ["🥇", "🥈", "🥉"]
-                    return (
-                      <TableRow key={caller.username + idx} className="border-neutral-800 hover:bg-neutral-900/50">
-                        <TableCell className="font-bold text-base">
-                          {idx < 3 ? medals[idx] : `#${idx + 1}`}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-white">{caller.username}</span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
-                              {caller.badge || "Caller"}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-mono font-bold text-[#00ff66]">
-                          {caller.best_multiplier}x
-                        </TableCell>
-                        <TableCell className="font-mono font-bold text-white">
-                          {caller.conviction_score} pts
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-amber-400 font-mono flex items-center gap-1 font-semibold">
-                            {"🔥".repeat(Math.round(caller.avg_conviction || 3))} {caller.avg_conviction}/5
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-16 h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-[#00ff66]"
-                                style={{ width: `${caller.win_rate}%` }}
-                              />
+                      const medals = ["#1", "#2", "#3"]
+                      return (
+                        <TableRow key={caller.username + idx} className="border-neutral-800 hover:bg-neutral-900/50">
+                          <TableCell className="font-bold text-base">
+                            {idx < 3 ? medals[idx] : `#${idx + 1}`}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-white">{caller.username}</span>
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
+                                {caller.badge || "Caller"}
+                              </span>
                             </div>
-                            <span className="text-xs font-mono text-neutral-300">{caller.win_rate}%</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-neutral-400">
-                          {caller.total_calls} calls
-                        </TableCell>
-                      </TableRow>
-                    )
-                  }))}
+                          </TableCell>
+                          <TableCell className="font-mono font-bold text-[#00ff66]">
+                            {caller.best_multiplier}x
+                          </TableCell>
+                          <TableCell className="font-mono font-bold text-white">
+                            {caller.conviction_score} pts
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-amber-400 font-mono flex items-center gap-1 font-semibold">
+                              {caller.avg_conviction}/5 Conviction
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className="w-16 h-1.5 bg-neutral-800 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-[#00ff66]"
+                                  style={{ width: `${caller.win_rate}%` }}
+                                />
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-neutral-400">
+                            {caller.total_calls} calls
+                          </TableCell>
+                        </TableRow>
+                      )
+                    }))}
                 </TableBody>
               </Table>
             </CardContent>
@@ -729,7 +723,7 @@ export default function CommunityPage() {
                     <div>
                       <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
                         {xData.name}
-                        {xData.is_verified && <span className="text-blue-400 text-sm">🔹</span>}
+                        {xData.is_verified && <span className="text-blue-400 text-xs font-semibold">Verified</span>}
                       </CardTitle>
                       <CardDescription className="text-xs font-mono text-neutral-400">
                         @{xData.username} • <span className="text-neutral-300 font-semibold">{xData.badge}</span>
@@ -823,7 +817,7 @@ export default function CommunityPage() {
                 onClick={() => setShowCreateModal(false)}
                 className="text-neutral-400 hover:text-white text-sm"
               >
-                ✕
+                Close
               </button>
             </div>
 

@@ -303,7 +303,7 @@ def get_community_leaderboard_data(project_id: str, timeframe: str = "7d") -> Li
                 "conviction_score": round(float(r[6] or 0.0), 1),
                 "successful_calls": succ,
                 "win_rate": win_r,
-                "badge": "👑 Alpha King" if float(r[4] or 1.0) >= 10.0 else "🔥 Top Gun" if float(r[4] or 1.0) >= 3.0 else "🎯 Sharp Caller",
+                "badge": "Alpha King" if float(r[4] or 1.0) >= 10.0 else "Top Gun" if float(r[4] or 1.0) >= 3.0 else "Sharp Caller",
             })
     except Exception as exc:
         logger.debug("Leaderboard query failed: %s", exc)
@@ -317,13 +317,13 @@ def get_leaderboard_text(project_id: str, limit: int = 5) -> str:
     top_n = data[:limit]
 
     lines = [
-        "🏆 **Top Callers Leaderboard** (Conviction Weighted)",
+        "**Top Callers Leaderboard** (Conviction Weighted)",
         "──────────────────────────────",
     ]
     if not top_n:
-        lines.append("No calls recorded yet. Use `/call <CA> <1-5>` to establish your caller rank! 🚀")
+        lines.append("No calls recorded yet. Use `/call <CA> <1-5>` to establish your caller rank! ")
     else:
-        medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"]
+        medals = ["", "", "", "4⃣", "5⃣"]
         for idx, c in enumerate(top_n):
             medal = medals[idx] if idx < len(medals) else f"{idx+1}."
             uname = c.get("username", "Anonymous")
@@ -333,14 +333,14 @@ def get_leaderboard_text(project_id: str, limit: int = 5) -> str:
             calls_cnt = int(c.get("total_calls", 0))
             win_r = float(c.get("win_rate", 0.0))
 
-            conv_flames = "🔥" * max(1, min(5, int(round(conv))))
+            conv_flames = "" * max(1, min(5, int(round(conv))))
             lines.append(
                 f"{medal} **{uname}** — **{mult:.1f}x** ATH\n"
                 f"   └ Score: `{score:.1f} pts` | {calls_cnt} calls ({win_r:.0f}% win) | {conv_flames} `{conv:.1f}/5`"
             )
 
     lines.append("──────────────────────────────")
-    lines.append("💡 *Calls with higher conviction (1-5) multiply your reputation score faster.*")
+    lines.append("*Calls with higher conviction (1-5) multiply your reputation score faster.*")
     return "\n".join(lines)
 
 

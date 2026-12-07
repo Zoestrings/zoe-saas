@@ -366,7 +366,7 @@ function TradingTerminalContent() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-white text-sm">🧪 Paper Trading Engine</span>
+              <span className="font-bold text-white text-sm">Paper Trading Engine</span>
               <span className="text-[10px] bg-[#00ff66]/20 text-[#00ff66] font-bold px-2 py-0.5 rounded-full border border-[#00ff66]/30 uppercase tracking-wider">
                 Risk-Free Simulation
               </span>
@@ -646,7 +646,7 @@ function TradingTerminalContent() {
                   variant="outline"
                   className="w-full h-11 rounded-2xl border-[#00ff66]/40 bg-[#00ff66]/10 hover:bg-[#00ff66]/20 text-[#00ff66] font-bold text-xs tracking-wide cursor-pointer transition-all"
                 >
-                  🧠 Run AI Research (10 Credits)
+                  Run AI Research (10 Credits)
                 </Button>
 
                 <Button

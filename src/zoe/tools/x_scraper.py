@@ -83,19 +83,19 @@ def _calculate_trust_score(
 
     if final_score >= 80:
         risk = "LOW"
-        badge = "💎 Established Authority"
+        badge = "Established Authority"
     elif final_score >= 60:
         risk = "LOW"
-        badge = "🟢 Trusted Active Account"
+        badge = "Trusted Active Account"
     elif final_score >= 40:
         risk = "MEDIUM"
-        badge = "🟡 Moderate / Developing Account"
+        badge = "Moderate / Developing Account"
     elif final_score >= 20:
         risk = "HIGH"
-        badge = "🟠 Elevated Bot / Sybil Risk"
+        badge = "Elevated Bot / Sybil Risk"
     else:
         risk = "CRITICAL"
-        badge = "🚨 High Sybil / Bot Warning"
+        badge = "High Sybil / Bot Warning"
 
     return {
         "trust_score": final_score,
@@ -251,7 +251,7 @@ def format_x_intel_card(data: Dict[str, Any]) -> str:
     """Format account analysis into a sleek Coral-style Telegram Markdown report."""
     if not data or "error" in data:
         err = data.get("error", "Account could not be analyzed") if data else "Unknown error"
-        return f"❌ **X/Twitter Scorer Error**: {err}"
+        return f"**X/Twitter Scorer Error**: {err}"
 
     uname = data.get("username", "")
     name = data.get("name", uname)
@@ -268,22 +268,22 @@ def format_x_intel_card(data: Dict[str, Any]) -> str:
     # Trust meter bar
     filled_blocks = int(round(score / 10))
     empty_blocks = 10 - filled_blocks
-    score_bar = "🟩" * filled_blocks + "⬛" * empty_blocks
+    score_bar = "" * filled_blocks + "⬛" * empty_blocks
 
-    ver_badge = " [Verified 🔹]" if verified else ""
-    risk_emoji = "🟢" if risk == "LOW" else "🟡" if risk == "MEDIUM" else "🔴"
+    ver_badge = " [Verified ]" if verified else ""
+    risk_emoji = "" if risk == "LOW" else "" if risk == "MEDIUM" else ""
 
     lines = [
-        f"🐦 **X/Twitter Intelligence Analysis**",
+        f"**X/Twitter Intelligence Analysis**",
         f"",
-        f"👤 **Account**: [{name} (@{uname})](https://x.com/{uname}){ver_badge}",
-        f"🏷️ **Classification**: `{badge}`",
+        f"**Account**: [{name} (@{uname})](https://x.com/{uname}){ver_badge}",
+        f"**Classification**: `{badge}`",
         f"",
-        f"🛡️ **Trust Score**: **{score}/100**",
+        f"**Trust Score**: **{score}/100**",
         f"`{score_bar}`",
         f"{risk_emoji} **Sybil / Bot Risk**: **{risk}**",
         f"",
-        f"📊 **Account Telemetry**:",
+        f"**Account Telemetry**:",
         f"• **Followers**: `{followers:,}`",
         f"• **Following**: `{following:,}`",
         f"• **Ratio (F/F)**: `{ratio:.2f}`",
@@ -294,15 +294,15 @@ def format_x_intel_card(data: Dict[str, Any]) -> str:
         lines.append(f"• **Total Posts**: `{posts:,}`")
 
     if score >= 75:
-        verdict = "✅ High community trust profile with established footprint."
+        verdict = "High community trust profile with established footprint."
     elif score >= 50:
-        verdict = "⚠️ Normal user footprint. Standard due diligence advised."
+        verdict = "Normal user footprint. Standard due diligence advised."
     else:
-        verdict = "🚨 Exercise extreme caution: Low trust score, potential sybil or bot farm."
+        verdict = "Exercise extreme caution: Low trust score, potential sybil or bot farm."
 
     lines.append(f"")
-    lines.append(f"💡 **Verdict**: {verdict}")
-    lines.append(f"🔗 [View Profile on X](https://x.com/{uname})")
+    lines.append(f"**Verdict**: {verdict}")
+    lines.append(f"[View Profile on X](https://x.com/{uname})")
 
     return "\n".join(lines)
 

@@ -57,16 +57,16 @@ def _generate_sparkline(values: List[float]) -> str:
 def _get_whale_tier(net_worth_usd: float) -> Tuple[str, str]:
     """Return badge name and emoji tier for portfolio net worth."""
     if net_worth_usd >= 1_000_000:
-        return "👑 Leviathan Super-Whale", "👑"
+        return "Leviathan Super-Whale", ""
     if net_worth_usd >= 100_000:
-        return "🐋 Apex Whale", "🐋"
+        return "Apex Whale", ""
     if net_worth_usd >= 25_000:
-        return "🦈 Shark", "🦈"
+        return "Shark", ""
     if net_worth_usd >= 5_000:
-        return "🐬 Dolphin", "🐬"
+        return "Dolphin", ""
     if net_worth_usd >= 1_000:
-        return "🦀 Crab", "🦀"
-    return "🦐 Shrimp", "🦐"
+        return "Crab", ""
+    return "Shrimp", ""
 
 
 async def fetch_sol_balance(wallet: str, client: Optional[httpx.AsyncClient] = None) -> float:
@@ -257,7 +257,7 @@ def format_pnl_card(data: Dict[str, Any]) -> str:
     """Format wallet PnL into a Coral-style Telegram Markdown report."""
     if not data or "error" in data:
         err = data.get("error", "Could not analyze wallet") if data else "Unknown error"
-        return f"❌ **Wallet PnL Error**: {err}"
+        return f"**Wallet PnL Error**: {err}"
 
     wallet = data.get("wallet", "")
     short_w = f"{wallet[:6]}...{wallet[-6:]}" if len(wallet) > 12 else wallet
@@ -275,20 +275,20 @@ def format_pnl_card(data: Dict[str, Any]) -> str:
     unrealized_sign = "+" if unrealized >= 0 else "-"
 
     lines = [
-        f"📊 **Wallet PnL Performance Audit**",
+        f"**Wallet PnL Performance Audit**",
         f"",
-        f"👛 **Address**: `{short_w}`",
-        f"🏷️ **Whale Tier**: `{tier_name}`",
-        f"💰 **Estimated Portfolio**: `{_format_usd(net_worth)}` (`{sol_bal:.2f} SOL`)",
+        f"**Address**: `{short_w}`",
+        f"**Whale Tier**: `{tier_name}`",
+        f"**Estimated Portfolio**: `{_format_usd(net_worth)}` (`{sol_bal:.2f} SOL`)",
         f"",
-        f"📈 **PnL Breakdown**:",
+        f"**PnL Breakdown**:",
         f"• **Realized PnL**: `{realized_sign}{_format_usd(abs(realized))}`",
         f"• **Unrealized PnL**: `{unrealized_sign}{_format_usd(abs(unrealized))}`",
         f"• **Win Rate**: `{win_rate:.1f}%` ({trades} trades tracked)",
         f"• **Best Performer**: `{best}`",
         f"",
-        f"📉 **7-Day Trend**: `{sparkline}`",
-        f"🔗 [Solscan Explorer](https://solscan.io/account/{wallet})",
+        f"**7-Day Trend**: `{sparkline}`",
+        f"[Solscan Explorer](https://solscan.io/account/{wallet})",
     ]
     return "\n".join(lines)
 
@@ -297,27 +297,27 @@ def format_flex_card(data: Dict[str, Any]) -> str:
     """Format wallet flex curve into a high-impact Telegram Markdown card."""
     if not data or "error" in data:
         err = data.get("error", "Could not analyze wallet") if data else "Unknown error"
-        return f"❌ **Wallet Flex Error**: {err}"
+        return f"**Wallet Flex Error**: {err}"
 
     wallet = data.get("wallet", "")
     short_w = f"{wallet[:6]}...{wallet[-6:]}" if len(wallet) > 12 else wallet
     net_worth = data.get("net_worth_usd", 0.0)
     tier_name = data.get("tier_name", "Whale")
-    tier_icon = data.get("tier_icon", "🐋")
+    tier_icon = data.get("tier_icon", "")
     sparkline = data.get("sparkline", " ▂▄▅▇█")
     tokens = data.get("tokens", [])
 
     lines = [
         f"{tier_icon} **ON-CHAIN WALLET FLEX** {tier_icon}",
         f"",
-        f"👛 **Target**: `{short_w}`",
-        f"👑 **Status**: **{tier_name}**",
-        f"💎 **Total Net Worth**: **{_format_usd(net_worth)}**",
-        f"💡 **Summary**: This wallet holds {_format_usd(net_worth)} across {max(len(tokens), 1)} tokens.",
+        f"**Target**: `{short_w}`",
+        f"**Status**: **{tier_name}**",
+        f"**Total Net Worth**: **{_format_usd(net_worth)}**",
+        f"**Summary**: This wallet holds {_format_usd(net_worth)} across {max(len(tokens), 1)} tokens.",
         f"",
-        f"📈 **Growth Curve**: `{sparkline}`",
+        f"**Growth Curve**: `{sparkline}`",
         f"",
-        f"📦 **Top Holdings**:",
+        f"**Top Holdings**:",
     ]
 
     for t in tokens[:4]:
@@ -329,7 +329,7 @@ def format_flex_card(data: Dict[str, Any]) -> str:
         lines.append(f"• **${sym}**: `{_format_usd(u_val)}` ({pct:.1f}%) | `{pnl_str}`")
 
     lines.append(f"")
-    lines.append(f"🔗 [Verify On-Chain](https://solscan.io/account/{wallet})")
+    lines.append(f"[Verify On-Chain](https://solscan.io/account/{wallet})")
 
     return "\n".join(lines)
 
@@ -406,12 +406,12 @@ def format_whale_card(data: Dict[str, Any]) -> str:
     """Format recent whale buy/sell moves into a sleek Coral-style Markdown report."""
     if not data or "error" in data:
         err = data.get("error", "Could not analyze wallet") if data else "Unknown error"
-        return f"❌ **Whale Intelligence Error**: {err}"
+        return f"**Whale Intelligence Error**: {err}"
 
     wallet = data.get("wallet", "")
     short_w = f"{wallet[:6]}...{wallet[-6:]}" if len(wallet) > 12 else wallet
     tier_name = data.get("tier_name", "Whale")
-    tier_icon = data.get("tier_icon", "🐋")
+    tier_icon = data.get("tier_icon", "")
     vol_24h = data.get("total_24h_vol", 0.0)
     net_inflow = data.get("net_inflow_usd", 0.0)
     fav_dex = data.get("fav_dex", "Raydium")
@@ -422,18 +422,18 @@ def format_whale_card(data: Dict[str, Any]) -> str:
     lines = [
         f"{tier_icon} **WHALE ACTIVITY RADAR** {tier_icon}",
         f"",
-        f"👛 **Address**: `{short_w}`",
-        f"🏷️ **Whale Tier**: `{tier_name}`",
-        f"📊 **24h Volume**: `{_format_usd(vol_24h)}`",
-        f"⚖️ **Net 24h Inflow**: `{inflow_sign}{_format_usd(abs(net_inflow))}`",
-        f"⚡ **Primary Venue**: `{fav_dex}`",
+        f"**Address**: `{short_w}`",
+        f"**Whale Tier**: `{tier_name}`",
+        f"**24h Volume**: `{_format_usd(vol_24h)}`",
+        f"**Net 24h Inflow**: `{inflow_sign}{_format_usd(abs(net_inflow))}`",
+        f"**Primary Venue**: `{fav_dex}`",
         f"",
-        f"🔄 **Recent DEX Transactions**:",
+        f"**Recent DEX Transactions**:",
     ]
 
     for s in swaps:
         act = s["action"]
-        act_icon = "🟢 BUY" if act == "BUY" else "🔴 SELL"
+        act_icon = "BUY" if act == "BUY" else "SELL"
         sym = s["symbol"]
         val = _format_usd(s["usd_value"])
         dex = s["dex"]
@@ -441,6 +441,6 @@ def format_whale_card(data: Dict[str, Any]) -> str:
         lines.append(f"• {act_icon} **${sym}** (`{val}`) on {dex} · {t_ago}")
 
     lines.append(f"")
-    lines.append(f"🔗 [Live Solscan Feed](https://solscan.io/account/{wallet})")
+    lines.append(f"[Live Solscan Feed](https://solscan.io/account/{wallet})")
 
     return "\n".join(lines)

@@ -838,7 +838,7 @@ export default function InvestigatePage() {
                           <Crown className="h-4 w-4" />
                         </div>
                         <div className="space-y-0.5 max-w-sm">
-                          <h4 className="text-xs font-bold text-white">🔒 Upgrade to Pro to unlock this intelligence</h4>
+                          <h4 className="text-xs font-bold text-white flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-amber-400" /> Upgrade to Pro to unlock this intelligence</h4>
                           <p className="text-[10px] text-neutral-400">
                             AI executive health summaries are reserved for Pro subscribers ($20 USDT/mo).
                           </p>
@@ -948,7 +948,7 @@ export default function InvestigatePage() {
             {/* Risk Reasons Bullet List */}
             <div className="pt-4 border-t border-neutral-800 space-y-2">
               <span className="text-xs font-bold text-white uppercase tracking-wider block">
-                🚨 Evidence-Based Risk Flags:
+                Evidence-Based Risk Flags:
               </span>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
                 {report.risk?.reasons && report.risk.reasons.length > 0 ? (
@@ -1678,7 +1678,7 @@ export default function InvestigatePage() {
                       <Crown className="h-5 w-5" />
                     </div>
                     <div className="space-y-1 max-w-md">
-                      <h4 className="text-sm font-bold text-white">🔒 Upgrade to Pro to unlock this intelligence</h4>
+                      <h4 className="text-sm font-bold text-white flex items-center gap-1.5"><Lock className="h-4 w-4 text-amber-400" /> Upgrade to Pro to unlock this intelligence</h4>
                       <p className="text-xs text-neutral-400">
                         Automated website scraping, social media verification, and founder identity OSINT are reserved for Pro subscribers ($20 USDT/mo).
                       </p>
@@ -1762,7 +1762,7 @@ export default function InvestigatePage() {
                               key={idx}
                               className="px-2.5 py-1 rounded-lg bg-neutral-800 text-neutral-300 border border-neutral-700 text-xs font-medium"
                             >
-                              🔥 {narrative}
+                              {narrative}
                             </span>
                           ))}
                         </div>
@@ -1802,7 +1802,7 @@ export default function InvestigatePage() {
 
                   {/* Disclaimer Footer */}
                   <div className="pt-2 flex items-center justify-between text-[11px] text-neutral-500 border-t border-neutral-800/60">
-                    <span>⚡ Sampled {tweetCount > 0 ? `${tweetCount} recent public posts` : "real-time X mentions"}</span>
+                    <span>Sampled {tweetCount > 0 ? `${tweetCount} recent public posts` : "real-time X mentions"}</span>
                     <span>Disclaimer: Social sentiment is speculative and not financial advice.</span>
                   </div>
                 </CardContent>
@@ -1846,7 +1846,7 @@ export default function InvestigatePage() {
                         >
                           <div className="flex items-start gap-3">
                             <span className="px-2.5 py-1 rounded-lg bg-[#00ff66]/10 text-[#00ff66] border border-[#00ff66]/30 font-mono text-xs font-bold whitespace-nowrap">
-                              📅 {ev.date}
+                              {ev.date}
                             </span>
                             <div>
                               <p className="text-sm font-semibold text-white leading-snug">{ev.event}</p>

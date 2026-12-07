@@ -286,7 +286,7 @@ async def generate_billed_token_report(
         user_id=user_id,
     )
     if not scanner_ok:
-        alert = get_last_ledger_alert(project_id) or "🔒 Insufficient credits. The Research Agent needs 15 credits to access live scanner data."
+        alert = get_last_ledger_alert(project_id) or "Insufficient credits. The Research Agent needs 15 credits to access live scanner data."
         return {"success": False, "error": alert, "credits_charged": 0}
 
     credits_charged = 15
@@ -322,10 +322,10 @@ async def generate_billed_token_report(
         except Exception as exc:
             x_block = f"X Intelligence error: {exc}"
     else:
-        x_block = get_last_ledger_alert(project_id) or "🔒 Insufficient credits for live X Intel (10 credits)."
+        x_block = get_last_ledger_alert(project_id) or "Insufficient credits for live X Intel (10 credits)."
 
     report_text = (
-        f"📊 **Autonomous Research Agent Report: {clean_target}**\n"
+        f"**Autonomous Research Agent Report: {clean_target}**\n"
         f"_(Agent Ledger: {credits_charged} credits billed across verified tools)_\n\n"
         f"**1. Market & Scanner Telemetry (15 credits):**\n{market_summary}\n\n"
         f"**2. X (Twitter) Intelligence (10 credits):**\n{x_block}\n\n"

@@ -1496,7 +1496,7 @@ scan_token_sync = scan_solana_token_sync
 def format_scan_report(report_data: Dict[str, Any]) -> str:
     """Format investigation results into the upgraded Zoe Intelligence Report string."""
     if not report_data.get("valid", True):
-        return f"❌ **Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
+        return f"**Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
 
     name = report_data.get("name") or "Unknown Token"
     ca_short = report_data.get("ca_short") or shorten_ca(report_data.get("ca", ""))
@@ -1549,7 +1549,7 @@ def format_scan_report(report_data: Dict[str, Any]) -> str:
     wallet_trace = report_data.get("wallet_trace") or {}
     funding_entity = wallet_trace.get("funding_entity") or "Unknown"
     trace_risk = wallet_trace.get("risk_level") or "Unknown"
-    trace_line = f"🕵️ Wallet Trace: Funded by {funding_entity} (Risk: {trace_risk})\n" if is_sol else ""
+    trace_line = f"Wallet Trace: Funded by {funding_entity} (Risk: {trace_risk})\n" if is_sol else ""
 
     osint = report_data.get("osint") or report_data.get("project_osint") or {}
     website_str = osint.get("website") or "Unknown"
@@ -1563,25 +1563,25 @@ def format_scan_report(report_data: Dict[str, Any]) -> str:
 
     score = report_data.get("safety_score", 50)
     ai_summary = report_data.get("ai_summary", "")
-    ai_block = f"🛡️ Safety Score: {score}/100\n🤖 AI Analyst: {ai_summary}\n\n" if ai_summary else f"🛡️ Safety Score: {score}/100\n\n"
+    ai_block = f"Safety Score: {score}/100\nAI Analyst: {ai_summary}\n\n" if ai_summary else f"Safety Score: {score}/100\n\n"
 
     report = (
-        f"🔍 Zoe Intelligence Report\n"
+        f"Zoe Intelligence Report\n"
         f"**{name}** (CA: {ca_short}) · {chain}\n\n"
         f"{ai_block}"
-        f"🚨 Risk Assessment: {risk_level}\n"
+        f"Risk Assessment: {risk_level}\n"
         f"{reasons_block}\n\n"
-        f"📊 Market Data\n"
+        f"Market Data\n"
         f"Price: ${price_str}\n"
         f"Market Cap: ${mc_str}\n"
         f"Liquidity: ${liq_str}\n\n"
-        f"🛡️ Security & Holder Intelligence\n"
-        f"👥 Holder Concentration: Top 10 hold {top_10_str}\n"
-        f"🔒 LP Lock: {lp_status_str}\n"
-        f"🧑‍💻 Dev Wallet: {dev_str}\n"
+        f"Security & Holder Intelligence\n"
+        f"Holder Concentration: Top 10 hold {top_10_str}\n"
+        f"LP Lock: {lp_status_str}\n"
+        f"Dev Wallet: {dev_str}\n"
         f"{trace_line}"
         f"{chain_sec_block}\n"
-        f"🌐 Project OSINT\n"
+        f"Project OSINT\n"
         f"Website: {website_str}\n"
         f"Twitter: {twitter_str}\n"
         f"Founder: {founder_str}\n\n"
@@ -1595,14 +1595,14 @@ def format_scan_report(report_data: Dict[str, Any]) -> str:
 def format_contract_report(report_data: Dict[str, Any]) -> str:
     """Format Security & Contract checks (Honeypot, Taxes, Mint/Freeze Auth)."""
     if not report_data.get("valid", True):
-        return f"❌ **Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
+        return f"**Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
 
     name = report_data.get("name") or "Unknown Token"
     ca_short = report_data.get("ca_short") or shorten_ca(report_data.get("ca", ""))
     chain = report_data.get("chain") or "Solana"
     security = report_data.get("security", {})
 
-    honeypot_status = "🚨 Honeypot Detected!" if security.get("is_honeypot") else "✅ No Honeypot Detected"
+    honeypot_status = "Honeypot Detected!" if security.get("is_honeypot") else "No Honeypot Detected"
     buy_tax = security.get("buy_tax")
     sell_tax = security.get("sell_tax")
     tax_str = f"{buy_tax}% / {sell_tax}%" if (buy_tax is not None and sell_tax is not None) else "0% / 0% (Standard)"
@@ -1631,9 +1631,9 @@ def format_contract_report(report_data: Dict[str, Any]) -> str:
         )
 
     return (
-        f"🛡️ **Security & Contract Checks: {name}**\n"
+        f"**Security & Contract Checks: {name}**\n"
         f"CA: `{ca_short}` · {chain}\n\n"
-        f"🚨 Risk: {risk_level}\n"
+        f"Risk: {risk_level}\n"
         f"Honeypot: {honeypot_status}\n"
         f"{sec_lines}\n"
         f"Evidence Sources: GoPlus, DexScreener"
@@ -1643,7 +1643,7 @@ def format_contract_report(report_data: Dict[str, Any]) -> str:
 def format_holders_report(report_data: Dict[str, Any]) -> str:
     """Format Holder Concentration and Dev Wallet intelligence."""
     if not report_data.get("valid", True):
-        return f"❌ **Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
+        return f"**Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
 
     name = report_data.get("name") or "Unknown Token"
     ca_short = report_data.get("ca_short") or shorten_ca(report_data.get("ca", ""))
@@ -1664,13 +1664,13 @@ def format_holders_report(report_data: Dict[str, Any]) -> str:
     trace_risk = wallet_trace.get("risk_level") or "Unknown"
 
     return (
-        f"👥 **Holder Concentration: {name}**\n"
+        f"**Holder Concentration: {name}**\n"
         f"CA: `{ca_short}` · {chain}\n\n"
         f"Top 10 Holders: {top_10_str}\n"
         f"Total Unique Holders: {total_holders_str}\n"
         f"Developer Holding: {dev_str}\n"
         f"Creator Address: `{creator_addr}`\n"
-        f"🕵️ Wallet Trace: Funded by {funding_entity} (Risk: {trace_risk})\n"
+        f"Wallet Trace: Funded by {funding_entity} (Risk: {trace_risk})\n"
         f"Evidence Sources: Solana RPC / GoPlus"
     )
 
@@ -1678,7 +1678,7 @@ def format_holders_report(report_data: Dict[str, Any]) -> str:
 def format_liquidity_report(report_data: Dict[str, Any]) -> str:
     """Format Market Data and Liquidity metrics."""
     if not report_data.get("valid", True):
-        return f"❌ **Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
+        return f"**Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
 
     name = report_data.get("name") or "Unknown Token"
     ca_short = report_data.get("ca_short") or shorten_ca(report_data.get("ca", ""))
@@ -1697,7 +1697,7 @@ def format_liquidity_report(report_data: Dict[str, Any]) -> str:
     lp_pct_str = f" ({lp_pct:.1f}% locked/burned)" if lp_pct > 0 else ""
 
     return (
-        f"📊 **Market & Liquidity: {name}**\n"
+        f"**Market & Liquidity: {name}**\n"
         f"CA: `{ca_short}` · {chain}\n\n"
         f"Price: ${price_str}\n"
         f"Market Cap: ${mc_str}\n"
@@ -1710,7 +1710,7 @@ def format_liquidity_report(report_data: Dict[str, Any]) -> str:
 def format_osint_report(report_data: Dict[str, Any]) -> str:
     """Format Project OSINT and Founder Intelligence."""
     if not report_data.get("valid", True):
-        return f"❌ **Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
+        return f"**Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
 
     name = report_data.get("name") or "Unknown Token"
     ca_short = report_data.get("ca_short") or shorten_ca(report_data.get("ca", ""))
@@ -1723,7 +1723,7 @@ def format_osint_report(report_data: Dict[str, Any]) -> str:
     sources_str = ", ".join(sources[:2]) if sources else "DuckDuckGo, DexScreener"
 
     return (
-        f"🌐 **Project OSINT: {name}**\n"
+        f"**Project OSINT: {name}**\n"
         f"CA: `{ca_short}` · {chain}\n\n"
         f"Website: {website_str}\n"
         f"Twitter: {twitter_str}\n"
@@ -1762,7 +1762,7 @@ def generate_scanner_inline_keyboard(
 
     return [
         [
-            {"text": "📊 Live Chart", "url": chart_url},
-            {"text": f"🔍 {chain} Explorer", "url": explorer_url},
+            {"text": "Live Chart", "url": chart_url},
+            {"text": f"{chain} Explorer", "url": explorer_url},
         ]
     ]

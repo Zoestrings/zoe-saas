@@ -157,7 +157,7 @@ class WorkflowEngine:
         price = market.get("price_usd")
 
         lines = [
-            f"## 🤖 Zoe Autonomous Workflow Report — `{workflow_name}`",
+            f"## Zoe Autonomous Workflow Report — `{workflow_name}`",
             f"**Target:** `{name}{symbol}` | **Project:** `{project_id or 'workspace'}`",
             "",
         ]

@@ -403,9 +403,9 @@ export default function OwnerLayout({
               Unlocked on Pro:
             </div>
             <ul className="space-y-1.5 text-neutral-300">
-              <li className="flex items-center gap-2">✦ Deep OSINT founder research & socials verification</li>
-              <li className="flex items-center gap-2">✦ Real-time Solana wallet PnL, net worth flex & whale radar</li>
-              <li className="flex items-center gap-2">✦ Autonomous 15-min token liquidity surveillance daemon</li>
+              <li className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#00ff66]" /> Deep OSINT founder research &amp; socials verification</li>
+              <li className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#00ff66]" /> Real-time Solana wallet PnL, net worth flex &amp; whale radar</li>
+              <li className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 text-[#00ff66]" /> Autonomous 15-min token liquidity surveillance daemon</li>
             </ul>
           </div>
 

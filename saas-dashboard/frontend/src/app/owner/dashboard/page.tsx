@@ -22,7 +22,8 @@ import {
   TrendingUp,
   ExternalLink,
   Flame,
-  Clock
+  Clock,
+  CreditCard
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -286,7 +287,7 @@ export default function OwnerDashboardPage() {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-xs font-mono text-neutral-400 mb-2">
             <span>Status: Account Active</span>
-            <span className="text-[#00ff66]">• 💳 {creditBalance.toLocaleString()} Credits</span>
+            <span className="text-[#00ff66] inline-flex items-center gap-1">• <CreditCard className="h-3.5 w-3.5" /> {creditBalance.toLocaleString()} Credits</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             No Assigned Bot
@@ -352,7 +353,8 @@ export default function OwnerDashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/billing">
             <div className="px-3.5 py-1.5 rounded-full bg-neutral-900 border border-[#00ff66]/40 text-xs font-mono text-white flex items-center gap-1.5 cursor-pointer hover:border-[#00ff66]">
-              <span>💳 {creditBalance.toLocaleString()} Credits</span>
+              <CreditCard className="h-3.5 w-3.5 text-[#00ff66]" />
+              <span>{creditBalance.toLocaleString()} Credits</span>
             </div>
           </Link>
           <Button

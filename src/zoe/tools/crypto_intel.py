@@ -86,7 +86,7 @@ def analyze_contract_address_sync(contract_address: str) -> str:
     """Synchronous wrapper for contract address analysis."""
     clean_ca = contract_address.strip()
     if not clean_ca:
-        return "🪙 Unknown Token · N/A\nCA: N/A\n💰 Price: N/A\n🌐 Market Cap: N/A\n💧 Liquidity: N/A\n📊 24h Volume: N/A"
+        return "Unknown Token · N/A\nCA: N/A\nPrice: N/A\nMarket Cap: N/A\nLiquidity: N/A\n24h Volume: N/A"
 
     intel = get_token_intel_sync(clean_ca)
     return format_token_intel_response(intel)
@@ -346,11 +346,11 @@ def generate_ca_inline_keyboard(
     """Generate sleek inline keyboard buttons matching and exceeding Coral.
     
     Includes:
-    - 📈 Chart (DexScreener pair or token link)
-    - 🔍 Solscan / Etherscan block explorer verification
-    - ⚡ Buy on Jupiter / Uniswap instant swap
-    - 🌐 Website / Community links when available
-    - 🐦 Social channels (Twitter, Telegram, TikTok)
+    - Chart (DexScreener pair or token link)
+    - Solscan / Etherscan block explorer verification
+    - Buy on Jupiter / Uniswap instant swap
+    - Website / Community links when available
+    - Social channels (Twitter, Telegram, TikTok)
     """
     clean_ca = ca.strip()
     chain = "solana"
@@ -396,11 +396,11 @@ def generate_ca_inline_keyboard(
 
     keyboard: List[List[Dict[str, str]]] = [
         [
-            {"text": "📈 Chart", "url": dex_url},
-            {"text": f"🔍 {explorer_name}", "url": explorer_url},
+            {"text": "Chart", "url": dex_url},
+            {"text": f"{explorer_name}", "url": explorer_url},
         ],
         [
-            {"text": f"⚡ {buy_name}", "url": buy_url},
+            {"text": f"{buy_name}", "url": buy_url},
         ],
     ]
 
@@ -408,14 +408,14 @@ def generate_ca_inline_keyboard(
     info = raw_pair.get("info") if isinstance(raw_pair, dict) else {}
     websites = info.get("websites") if isinstance(info, dict) else []
     if websites and isinstance(websites, list) and websites[0].get("url"):
-        keyboard[1].append({"text": "🌐 Website", "url": websites[0]["url"]})
+        keyboard[1].append({"text": "Website", "url": websites[0]["url"]})
 
     # Optional social links (Twitter, Telegram, TikTok) - only if scanned CA matches project's primary CA
     if clean_ca == "F1r5AqRj8bJyzM4nUZpVBH1JQT8ToR4Rvjj2YwxHmoon":
         keyboard.append([
-            {"text": "🐦 Twitter", "url": "https://x.com/thecaptrobbie?s=11"},
-            {"text": "✈️ Telegram", "url": "https://t.me/ONELOVECoinCrew"},
-            {"text": "🎵 TikTok", "url": "https://www.tiktok.com/@captain.robbie"},
+            {"text": "Twitter", "url": "https://x.com/thecaptrobbie?s=11"},
+            {"text": "Telegram", "url": "https://t.me/ONELOVECoinCrew"},
+            {"text": "TikTok", "url": "https://www.tiktok.com/@captain.robbie"},
         ])
 
     return keyboard
@@ -425,7 +425,7 @@ def format_token_intel_response(intel: Dict[str, Any]) -> str:
     """Format token intelligence into a strict, brutal, data-only report without conversational wrapping."""
     if not intel.get("found", True) or intel.get("error"):
         ca_err = intel.get("ca", "Unknown")
-        return f"🪙 Unknown Token · N/A · ⚠️ Unverified\nCA: {ca_err}\n💰 Price: N/A\n🌐 Market Cap: N/A\n💧 Liquidity: N/A\n📊 24h Volume: N/A"
+        return f"Unknown Token · N/A · Unverified\nCA: {ca_err}\nPrice: N/A\nMarket Cap: N/A\nLiquidity: N/A\n24h Volume: N/A"
 
     name = intel.get("name") or "Unknown"
     symbol = intel.get("symbol")
@@ -465,22 +465,22 @@ def format_token_intel_response(intel: Dict[str, Any]) -> str:
             raw_l = intel.get("liquidity", 0)
             liq_float = float(str(raw_l).replace("$", "").replace(",", "")) if raw_l not in (None, "", "N/A") else 0.0
             if liq_float == 0:
-                risk_warning = "⚠️ Zero Liquidity"
+                risk_warning = "Zero Liquidity"
             elif liq_float < 5000:
-                risk_warning = "⚠️ Low Liquidity"
+                risk_warning = "Low Liquidity"
             elif liq_float < 25000:
-                risk_warning = "⚠️ Moderate Risk"
+                risk_warning = "Moderate Risk"
             else:
-                risk_warning = "✅ Verified Liquidity"
+                risk_warning = "Verified Liquidity"
         except Exception:
-            risk_warning = "⚠️ Unverified"
+            risk_warning = "Unverified"
 
-    header_line = f"🪙 {token_display} · {chain} · {risk_warning}"
+    header_line = f"{token_display} · {chain} · {risk_warning}"
 
-    price_line = f"💰 Price: ${raw_price}" if raw_price != "N/A" else "💰 Price: N/A"
-    mcap_line = f"🌐 Market Cap: ${raw_mcap}" if raw_mcap != "N/A" else "🌐 Market Cap: N/A"
-    liq_line = f"💧 Liquidity: ${raw_liq}" if raw_liq != "N/A" else "💧 Liquidity: N/A"
-    vol_line = f"📊 24h Volume: ${raw_vol}" if raw_vol != "N/A" else "📊 24h Volume: N/A"
+    price_line = f"Price: ${raw_price}" if raw_price != "N/A" else "Price: N/A"
+    mcap_line = f"Market Cap: ${raw_mcap}" if raw_mcap != "N/A" else "Market Cap: N/A"
+    liq_line = f"Liquidity: ${raw_liq}" if raw_liq != "N/A" else "Liquidity: N/A"
+    vol_line = f"24h Volume: ${raw_vol}" if raw_vol != "N/A" else "24h Volume: N/A"
 
     lines = [
         header_line,

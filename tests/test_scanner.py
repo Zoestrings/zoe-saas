@@ -226,18 +226,18 @@ def test_format_scan_report_structure():
     report = format_scan_report(mock_data)
 
     # Check required headings and elements
-    assert "🔍 Zoe Intelligence Report" in report
+    assert "Zoe Intelligence Report" in report
     assert "**Bonk** (CA: DezX...B263) · Solana" in report
-    assert "🚨 Risk Assessment: LOW" in report
+    assert "Risk Assessment: LOW" in report
     assert "- Mint Authority is revoked (fixed supply)" in report
-    assert "📊 Market Data" in report
+    assert "Market Data" in report
     assert "Price: $" in report
     assert "Market Cap: $" in report
     assert "Liquidity: $" in report
-    assert "🛡️ Security & Holder Intelligence" in report
+    assert "Security & Holder Intelligence" in report
     assert "Mint Auth: Revoked" in report
     assert "Freeze Auth: Revoked" in report
-    assert "🌐 Project OSINT" in report
+    assert "Project OSINT" in report
     assert "Website: https://www.bonkcoin.com" in report
     assert "Twitter: https://twitter.com/bonk_inu" in report
     assert "Founder: Nom" in report
@@ -313,7 +313,7 @@ def test_command_suite_formatters():
     contract_rep = format_contract_report(mock_data)
     assert "Security & Contract Checks" in contract_rep
     assert "Mint Authority: Revoked (Safe)" in contract_rep
-    assert "Honeypot: ✅ No Honeypot Detected" in contract_rep
+    assert "Honeypot: No Honeypot Detected" in contract_rep
 
     # /holders
     holders_rep = format_holders_report(mock_data)
@@ -402,7 +402,7 @@ def test_generate_scanner_inline_keyboard():
     kb = generate_scanner_inline_keyboard(ca)
     assert len(kb) == 1
     assert len(kb[0]) == 2
-    assert kb[0][0]["text"] == "📊 Live Chart"
+    assert kb[0][0]["text"] == "Live Chart"
     assert "dexscreener.com" in kb[0][0]["url"]
     assert "Explorer" in kb[0][1]["text"]
     assert f"solscan.io/token/{ca}" in kb[0][1]["url"]
@@ -424,7 +424,7 @@ def test_live_scan_solana_token():
 
     # Test report formatting on live data
     report = format_scan_report(res)
-    assert "🔍 Zoe Intelligence Report" in report
+    assert "Zoe Intelligence Report" in report
     assert "Evidence Sources" in report
 
 
@@ -526,10 +526,10 @@ def test_pipeline_investigate_command_interception(tmp_path):
         simulated=True,
     )
     assert res_valid.responded is True
-    assert "🔍 Zoe Intelligence Report" in res_valid.response_text
-    assert "🚨 Risk Assessment:" in res_valid.response_text
-    assert "📊 Market Data" in res_valid.response_text
-    assert "🛡️ Security & Holder Intelligence" in res_valid.response_text
+    assert "Zoe Intelligence Report" in res_valid.response_text
+    assert "Risk Assessment:" in res_valid.response_text
+    assert "Market Data" in res_valid.response_text
+    assert "Security & Holder Intelligence" in res_valid.response_text
     assert res_valid.inline_keyboard is not None
     assert any("Live Chart" in btn["text"] for row in res_valid.inline_keyboard for btn in row)
     assert any("Explorer" in btn["text"] for row in res_valid.inline_keyboard for btn in row)

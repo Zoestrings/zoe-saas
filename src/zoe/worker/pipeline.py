@@ -398,7 +398,7 @@ def process_message(
         inbound_safety = validate_inbound_message(norm_msg.text)
         if inbound_safety.is_scam:
             logger.warning(
-                "🚨 Autonomous Moderation: Inbound scam detected in chat %s (message %d): %s - Type: %s",
+                "Autonomous Moderation: Inbound scam detected in chat %s (message %d): %s - Type: %s",
                 norm_msg.group_id,
                 norm_msg.telegram_message_id,
                 inbound_safety.violations,
@@ -420,7 +420,7 @@ def process_message(
                 restrict_telegram_member_safe(adapter, norm_msg.group_id, target_uid, until_date=mute_until)
 
             # 3. Post warning in group
-            warning_text = "⚠️ I removed a suspicious message. Please never share your seed phrase or click unverified links."
+            warning_text = "I removed a suspicious message. Please never share your seed phrase or click unverified links."
             created_dt = now()
             created_str = format_timestamp(created_dt)
             sim_val = 1 if simulated else 0
@@ -638,7 +638,7 @@ def process_message(
         # Check if user needs to be muted for spam flooding or repeat violation
         if decision.should_mute or decision.decision == "mute_spammer":
             logger.warning(
-                "🚨 Autonomous Moderation: Muting spammer in chat %s (message %d): reason=%s, duration=%ds",
+                "Autonomous Moderation: Muting spammer in chat %s (message %d): reason=%s, duration=%ds",
                 norm_msg.group_id,
                 norm_msg.telegram_message_id,
                 decision.reason,
@@ -820,7 +820,7 @@ def process_message(
                     except Exception:
                         pass
                 generated_text = (
-                    f"💳 Zoe Account Balance:\n"
+                    f"Zoe Account Balance:\n"
                     f"Plan: {user_plan.upper()}\n"
                     f"Credits: {user_credits:,} Credits (${user_credits * 0.01:.2f} USDT)\n\n"
                     f"Action Sinks (1 Credit = $0.01):\n"
@@ -836,7 +836,7 @@ def process_message(
 
             elif cmd in ("add_credits", "topup"):
                 generated_text = (
-                    "💳 Top Up Zoe Credits:\n\n"
+                    "Top Up Zoe Credits:\n\n"
                     "Select a package on your dashboard at /billing:\n"
                     "• Starter Pack: $5 USDT = 500 Credits (10 Contract Audits)\n"
                     "• Pro Pack: $15 USDT = 1,600 Credits (Best Value, ~100 Bonus Credits)\n"
@@ -933,19 +933,19 @@ def process_message(
 
                 generated_text = (
                     f"Official Links & Socials for {proj_title}:\n\n"
-                    f"🌐 Website: {website_url}\n"
-                    f"🐦 Twitter / X: {twitter_url}\n"
-                    f"✈️ Telegram: {telegram_url}\n"
-                    f"🎵 TikTok: {tiktok_url}"
+                    f"Website: {website_url}\n"
+                    f"Twitter / X: {twitter_url}\n"
+                    f"Telegram: {telegram_url}\n"
+                    f"TikTok: {tiktok_url}"
                 )
                 inline_keyboard = [
                     [
-                        {"text": "🌐 Website", "url": website_url},
-                        {"text": "🐦 Twitter / X", "url": twitter_url},
+                        {"text": "Website", "url": website_url},
+                        {"text": "Twitter / X", "url": twitter_url},
                     ],
                     [
-                        {"text": "✈️ Telegram", "url": telegram_url},
-                        {"text": "🎵 TikTok", "url": tiktok_url},
+                        {"text": "Telegram", "url": telegram_url},
+                        {"text": "TikTok", "url": tiktok_url},
                     ],
                 ]
                 intent = "command_links"
@@ -978,7 +978,7 @@ def process_message(
                     "/links — Official website, Twitter, Telegram & TikTok\n"
                     "/nft <prompt> — Generate custom AI NFT artwork\n"
                     "/help — Show all commands\n\n"
-                    "🤖 Available Agents:\n"
+                    "Available Agents:\n"
                     "/summon defi - Switch to DeFi Expert\n"
                     "/summon security - Switch to Security Auditor\n"
                     "/summon nft - Switch to NFT Artist\n"
@@ -1002,7 +1002,7 @@ def process_message(
                         price_val = 0.0
 
                     if direction not in ("above", "below") or price_val <= 0:
-                        generated_text = "❌ **Usage:** `/watch <Contract_Address> <above|below> <price>`\nExample: `/watch SOL above 200`"
+                        generated_text = "**Usage:** `/watch <Contract_Address> <above|below> <price>`\nExample: `/watch SOL above 200`"
                     else:
                         target_ca = raw_target
                         token_name = raw_target
@@ -1022,9 +1022,9 @@ def process_message(
                             direction=direction,
                             token_name=token_name,
                         )
-                        generated_text = f"✅ Alert set! I will notify you when ${token_name} goes {direction} ${price_val:,.4f}."
+                        generated_text = f"Alert set! I will notify you when ${token_name} goes {direction} ${price_val:,.4f}."
                 else:
-                    generated_text = "❌ **Usage:** `/watch <Contract_Address> <above|below> <price>`\nExample: `/watch SOL above 200`"
+                    generated_text = "**Usage:** `/watch <Contract_Address> <above|below> <price>`\nExample: `/watch SOL above 200`"
                 intent = "command_watch"
 
             elif cmd == "unwatch":
@@ -1039,9 +1039,9 @@ def process_message(
                         telegram_user_id=sender_uid,
                         contract_address=target_ca,
                     )
-                    generated_text = f"🛑 Alerts deactivated for `{cmd_arg.strip()}`."
+                    generated_text = f"Alerts deactivated for `{cmd_arg.strip()}`."
                 else:
-                    generated_text = "❌ **Usage:** `/unwatch <Contract_Address>`"
+                    generated_text = "**Usage:** `/unwatch <Contract_Address>`"
                 intent = "command_unwatch"
 
             elif cmd == "follow":
@@ -1050,7 +1050,7 @@ def process_message(
                 sender_uid = str(getattr(norm_msg, "raw_user_id", None) or norm_msg.pseudonymous_user_id)
                 target_wallet = cmd_arg.strip()
                 if not target_wallet or not is_valid_solana_ca(target_wallet):
-                    generated_text = "❌ Please provide a valid Solana wallet address:\n`/follow <Solana_Wallet_Address>`"
+                    generated_text = "Please provide a valid Solana wallet address:\n`/follow <Solana_Wallet_Address>`"
                 else:
                     add_wallet_follow(
                         project_id=norm_msg.project_id,
@@ -1058,7 +1058,7 @@ def process_message(
                         wallet_address=target_wallet,
                     )
                     short_w = f"{target_wallet[:4]}...{target_wallet[-4:]}"
-                    generated_text = f"🐋 Now following wallet `{short_w}`. I will alert the group when new transactions are detected!"
+                    generated_text = f"Now following wallet `{short_w}`. I will alert the group when new transactions are detected!"
                 intent = "command_follow"
 
             elif cmd == "unfollow":
@@ -1071,9 +1071,9 @@ def process_message(
                         telegram_user_id=sender_uid,
                         wallet_address=target_wallet,
                     )
-                    generated_text = f"🛑 Stopped following wallet `{target_wallet}`."
+                    generated_text = f"Stopped following wallet `{target_wallet}`."
                 else:
-                    generated_text = "❌ **Usage:** `/unfollow <Solana_Wallet_Address>`"
+                    generated_text = "**Usage:** `/unfollow <Solana_Wallet_Address>`"
                 intent = "command_unfollow"
 
             elif cmd in ("leaderboard", "topcallers", "callers"):
@@ -1083,13 +1083,13 @@ def process_message(
 
             elif cmd in ("x", "twitter"):
                 if not _check_entitlement("advanced_osint"):
-                    generated_text = "🔒 This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
+                    generated_text = "This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
                 else:
                     from zoe.tools.x_scraper import analyze_x_account_sync, format_x_intel_card
                     target_handle = cmd_arg.strip() if cmd_arg else ""
                     if not target_handle:
                         generated_text = (
-                            "🐦 **X / Twitter Account Intelligence**\n\n"
+                            "**X / Twitter Account Intelligence**\n\n"
                             "Please provide an X/Twitter username to score:\n"
                             "`/x <username>` (e.g. `/x elonmusk`)"
                         )
@@ -1100,13 +1100,13 @@ def process_message(
 
             elif cmd == "pnl":
                 if not _check_entitlement("wallet_intel"):
-                    generated_text = "🔒 This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
+                    generated_text = "This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
                 else:
                     from zoe.tools.wallet_intel import get_wallet_pnl_sync, format_pnl_card
                     target_wallet = cmd_arg.strip() if cmd_arg else ""
                     if not target_wallet:
                         generated_text = (
-                            "📊 **Wallet PnL Performance Audit**\n\n"
+                            "**Wallet PnL Performance Audit**\n\n"
                             "Please provide a Solana wallet address:\n"
                             "`/pnl <wallet_address>`"
                         )
@@ -1117,13 +1117,13 @@ def process_message(
 
             elif cmd == "flex":
                 if not _check_entitlement("wallet_intel"):
-                    generated_text = "🔒 This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
+                    generated_text = "This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
                 else:
                     from zoe.tools.wallet_intel import get_wallet_flex_sync, format_flex_card
                     target_wallet = cmd_arg.strip() if cmd_arg else ""
                     if not target_wallet:
                         generated_text = (
-                            "🐋 **On-Chain Net Worth Flex**\n\n"
+                            "**On-Chain Net Worth Flex**\n\n"
                             "Please provide a Solana wallet address:\n"
                             "`/flex <wallet_address>`"
                         )
@@ -1134,13 +1134,13 @@ def process_message(
 
             elif cmd in ("whale", "whalespy", "whaleactivity"):
                 if not _check_entitlement("wallet_intel"):
-                    generated_text = "🔒 This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
+                    generated_text = "This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
                 else:
                     from zoe.tools.wallet_intel import get_whale_activity_sync, format_whale_card
                     target_wallet = cmd_arg.strip() if cmd_arg else ""
                     if not target_wallet:
                         generated_text = (
-                            "🐋 **Whale Activity Radar**\n\n"
+                            "**Whale Activity Radar**\n\n"
                             "Please provide a Solana wallet address:\n"
                             "`/whale <wallet_address>`"
                         )
@@ -1156,12 +1156,12 @@ def process_message(
                 parts = cmd_arg.split() if cmd_arg else []
                 if not parts:
                     generated_text = (
-                        "🎯 **Formal Conviction Token Call**\n\n"
+                        "**Formal Conviction Token Call**\n\n"
                         "Usage:\n"
                         "`/call <Contract_Address> [Conviction 1-5]`\n\n"
                         "Example:\n"
                         "`/call F1r5AqRj8bJyzM4nU2pV8H1JQT8ToR4rvjj2YwxHmoon 5`\n\n"
-                        "🔥 *Higher conviction calls multiply your leaderboard score faster!*"
+                        "*Higher conviction calls multiply your leaderboard score faster!*"
                     )
                 else:
                     target_ca = parts[0].strip()
@@ -1173,7 +1173,7 @@ def process_message(
                             conviction = 3
 
                     if detect_chain(target_ca) == "unknown":
-                        generated_text = f"❌ `{target_ca}` is not a valid Solana or EVM contract address."
+                        generated_text = f"`{target_ca}` is not a valid Solana or EVM contract address."
                     else:
                         sender_uname = getattr(norm_msg, "username", None) or f"user_{str(norm_msg.pseudonymous_user_id)[:6]}"
                         sender_uid = str(getattr(norm_msg, "raw_user_id", None) or norm_msg.pseudonymous_user_id)
@@ -1190,17 +1190,17 @@ def process_message(
                             call_price=t_price,
                             conviction=conviction,
                         )
-                        flames = "🔥" * conviction
+                        flames = "" * conviction
                         price_display = f"${t_price:,.6f}" if t_price < 1.0 else f"${t_price:,.2f}"
                         uname_display = sender_uname if sender_uname.startswith("@") else f"@{sender_uname}"
                         generated_text = (
-                            f"🎯 **FORMAL TOKEN CALL RECORDED** 🎯\n\n"
-                            f"🪙 **Token**: **{t_name}**\n"
-                            f"📍 **CA**: `{target_ca}`\n"
-                            f"💵 **Entry Price**: `{price_display}`\n"
-                            f"⚡ **Conviction**: {flames} `{conviction}/5`\n"
-                            f"👤 **Caller**: {uname_display}\n\n"
-                            f"📈 Zoe is now monitoring this call for ATH and the Community Leaderboard!\n"
+                            f"**FORMAL TOKEN CALL RECORDED** \n\n"
+                            f"**Token**: **{t_name}**\n"
+                            f"**CA**: `{target_ca}`\n"
+                            f"**Entry Price**: `{price_display}`\n"
+                            f"**Conviction**: {flames} `{conviction}/5`\n"
+                            f"**Caller**: {uname_display}\n\n"
+                            f"Zoe is now monitoring this call for ATH and the Community Leaderboard!\n"
                             f"Check ranks anytime with `/leaderboard`"
                         )
                 intent = "command_call"
@@ -1224,7 +1224,7 @@ def process_message(
                         inline_keyboard = p_markup["inline_keyboard"]
                     else:
                         generated_text = (
-                            "🔮 **Zoe Community Prediction Markets**\n\n"
+                            "**Zoe Community Prediction Markets**\n\n"
                             "No active prediction markets yet. Admins can create one with:\n"
                             "`/pm Will $ONELOVE hit $1M MC by Friday?`"
                         )
@@ -1236,7 +1236,7 @@ def process_message(
                     )
                     p_text, p_markup = format_prediction_card(new_pred)
                     generated_text = (
-                        f"✨ **New Prediction Market Launched!** ✨\n\n" + p_text
+                        f"**New Prediction Market Launched!** \n\n" + p_text
                     )
                     inline_keyboard = p_markup["inline_keyboard"]
                 intent = "command_pm"
@@ -1251,13 +1251,13 @@ def process_message(
                 target_ca = cmd_arg.strip() if cmd_arg else ""
                 if not target_ca:
                     generated_text = (
-                        "🔍 **Zoe Intelligence Scanner**\n\n"
+                        "**Zoe Intelligence Scanner**\n\n"
                         "Please provide a Solana or EVM contract address to investigate:\n"
                         "`/investigate <Contract_Address>`"
                     )
                 elif detect_chain(target_ca) == "unknown":
                     generated_text = (
-                        f"❌ **Invalid Contract Address**\n\n"
+                        f"**Invalid Contract Address**\n\n"
                         f"`{target_ca}` is not a valid Solana or EVM address. "
                         f"Please provide a valid Solana Base58 (32-44 chars) or EVM (0x..., 42 chars) contract address."
                     )
@@ -1278,13 +1278,13 @@ def process_message(
                 target_ca = cmd_arg.strip() if cmd_arg else ""
                 if not target_ca:
                     generated_text = (
-                        "🛡️ **Contract Security Scanner**\n\n"
+                        "**Contract Security Scanner**\n\n"
                         "Please provide a Solana or EVM contract address:\n"
                         "`/contract <Contract_Address>`"
                     )
                 elif detect_chain(target_ca) == "unknown":
                     generated_text = (
-                        f"❌ **Invalid Contract Address**\n\n"
+                        f"**Invalid Contract Address**\n\n"
                         f"`{target_ca}` is not a valid Solana or EVM contract address."
                     )
                 else:
@@ -1304,13 +1304,13 @@ def process_message(
                 target_ca = cmd_arg.strip() if cmd_arg else ""
                 if not target_ca:
                     generated_text = (
-                        "👥 **Holder Intelligence Scanner**\n\n"
+                        "**Holder Intelligence Scanner**\n\n"
                         "Please provide a Solana or EVM contract address:\n"
                         "`/holders <Contract_Address>`"
                     )
                 elif detect_chain(target_ca) == "unknown":
                     generated_text = (
-                        f"❌ **Invalid Contract Address**\n\n"
+                        f"**Invalid Contract Address**\n\n"
                         f"`{target_ca}` is not a valid Solana or EVM contract address."
                     )
                 else:
@@ -1330,13 +1330,13 @@ def process_message(
                 target_ca = cmd_arg.strip() if cmd_arg else ""
                 if not target_ca:
                     generated_text = (
-                        "📊 **Liquidity & Market Scanner**\n\n"
+                        "**Liquidity & Market Scanner**\n\n"
                         "Please provide a Solana or EVM contract address:\n"
                         "`/liquidity <Contract_Address>`"
                     )
                 elif detect_chain(target_ca) == "unknown":
                     generated_text = (
-                        f"❌ **Invalid Contract Address**\n\n"
+                        f"**Invalid Contract Address**\n\n"
                         f"`{target_ca}` is not a valid Solana or EVM contract address."
                     )
                 else:
@@ -1348,7 +1348,7 @@ def process_message(
 
             elif cmd == "osint":
                 if not _check_entitlement("advanced_osint"):
-                    generated_text = "🔒 This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
+                    generated_text = "This is a premium Zoe feature. Please ask the project owner to upgrade to the Pro plan."
                     intent = "command_osint"
                 else:
                     from zoe.tools.scanner import (
@@ -1360,13 +1360,13 @@ def process_message(
                     target_ca = cmd_arg.strip() if cmd_arg else ""
                     if not target_ca:
                         generated_text = (
-                            "🌐 **Project OSINT Scanner**\n\n"
+                            "**Project OSINT Scanner**\n\n"
                             "Please provide a Solana or EVM contract address:\n"
                             "`/osint <Contract_Address>`"
                         )
                     elif detect_chain(target_ca) == "unknown":
                         generated_text = (
-                            f"❌ **Invalid Contract Address**\n\n"
+                            f"**Invalid Contract Address**\n\n"
                             f"`{target_ca}` is not a valid Solana or EVM contract address."
                         )
                     else:
@@ -1420,7 +1420,7 @@ def process_message(
                 user_goal = cmd_arg.strip() if cmd_arg else ""
                 if not user_goal:
                     generated_text = (
-                        "🤖 **Zoe Autonomous Multi-Agent Orchestrator**\n\n"
+                        "**Zoe Autonomous Multi-Agent Orchestrator**\n\n"
                         "Please provide a research goal or project to analyze:\n"
                         "`/agent analyze Virtuals Protocol and evaluate contract risk`\n"
                         "`/agent due diligence on Solana DePIN tokens`"
@@ -1460,7 +1460,7 @@ def process_message(
                             generated_text = exec_res.final_synthesis
                         else:
                             generated_text = (
-                                f"🤖 **Multi-Agent Orchestration Plan Created:**\n\n"
+                                f"**Multi-Agent Orchestration Plan Created:**\n\n"
                                 f"**Goal:** `{user_goal}`\n"
                                 f"**Subtasks Planned:** {len(plan.subtasks)} steps across {len(plan.selected_agents)} specialized agents "
                                 f"({', '.join(plan.selected_agents)}).\n\n"
@@ -1472,7 +1472,7 @@ def process_message(
                 parts = (cmd_arg or "").strip().split(maxsplit=1)
                 if len(parts) < 2:
                     generated_text = (
-                        "🤖 **Zoe Autonomous Workflow Engine**\n\n"
+                        "**Zoe Autonomous Workflow Engine**\n\n"
                         "Usage: `/workflow <workflow_name> <input>`\n\n"
                         "Available workflows:\n"
                         "• `full_token_research` (45 credits) — e.g. `/workflow full_token_research 0x123...`\n"
@@ -1486,12 +1486,12 @@ def process_message(
                     wf_meta = WORKFLOW_DEFINITIONS.get(wf_name)
                     if not wf_meta:
                         generated_text = (
-                            f"⚠️ Unknown workflow `{wf_name}`.\n"
+                            f"Unknown workflow `{wf_name}`.\n"
                             f"Available workflows: {', '.join(f'`{k}`' for k in WORKFLOW_DEFINITIONS.keys())}"
                         )
                     else:
                         ack_msg = (
-                            f"🤖 Starting {wf_meta['title']} workflow. "
+                            f"Starting {wf_meta['title']} workflow. "
                             f"This will use {wf_meta['total_credits']} credits. Please wait..."
                         )
                         try:
@@ -1521,14 +1521,14 @@ def process_message(
                         if wf_res.get("success"):
                             generated_text = f"{ack_msg}\n\n{wf_res.get('report', '')}"
                         else:
-                            generated_text = f"{ack_msg}\n\n⚠️ Workflow halted: {wf_res.get('error', 'Unknown error')}"
+                            generated_text = f"{ack_msg}\n\nWorkflow halted: {wf_res.get('error', 'Unknown error')}"
                 intent = "command_workflow"
 
             elif cmd == "nft":
                 nft_prompt = cmd_arg.strip() if cmd_arg else ""
                 if not nft_prompt:
                     generated_text = (
-                        "🎨 **Zoe NFT Generation Studio**\n\n"
+                        "**Zoe NFT Generation Studio**\n\n"
                         "Please describe the artwork you want to generate:\n"
                         "`/nft cyberpunk pirate sailing a spaceship`"
                     )
@@ -1553,7 +1553,7 @@ def process_message(
                             else:
                                 image_url = asyncio.run(generate_nft_image(nft_prompt))
 
-                            caption = f"🎨 **Zoe NFT Studio**\nPrompt: _{nft_prompt}_"
+                            caption = f"**Zoe NFT Studio**\nPrompt: _{nft_prompt}_"
                             photo_sent = False
                             if adapter and hasattr(adapter, "send_photo"):
                                 try:
@@ -1582,12 +1582,12 @@ def process_message(
                                     logger.warning("Direct send_photo failed, falling back to link in text: %s", photo_exc)
 
                             if photo_sent:
-                                generated_text = f"🎨 Generated NFT artwork for: `{nft_prompt}`"
+                                generated_text = f"Generated NFT artwork for: `{nft_prompt}`"
                             else:
-                                generated_text = f"{caption}\n\n🖼️ Artwork URL: {image_url}"
+                                generated_text = f"{caption}\n\nArtwork URL: {image_url}"
                         except Exception as exc:
                             logger.error("NFT generation failed: %s", exc)
-                            generated_text = f"⚠️ Failed to generate NFT artwork: {exc}"
+                            generated_text = f"Failed to generate NFT artwork: {exc}"
                 intent = "command_nft"
 
             elif cmd == "summon":
@@ -1602,7 +1602,7 @@ def process_message(
 
                 if not target_agent:
                     agents_list = list_registered_agents()
-                    lines = ["🤖 **Available Specialized Agents:**\n"]
+                    lines = ["**Available Specialized Agents:**\n"]
                     for ag in agents_list:
                         lines.append(f"• `/summon {ag['id']}` — **{ag['name']}**: {ag['description']}")
                     lines.append("• `/summon default` — Return to Zoe (JARVIS)")
@@ -1612,20 +1612,20 @@ def process_message(
                         persona = set_active_agent(session_key, target_agent)
                         if persona is None:
                             bot_display_name = get_project_display_name(norm_msg.project_id)
-                            generated_text = f"🤖 Returned to default **{bot_display_name} (JARVIS)** mode."
+                            generated_text = f"Returned to default **{bot_display_name} (JARVIS)** mode."
                         else:
                             generated_text = persona["welcome_message"]
                     except ValueError:
                         agents_list = list_registered_agents()
                         valid_ids = ", ".join(f"`{a['id']}`" for a in agents_list)
-                        generated_text = f"⚠️ Unknown agent `{target_agent}`. Available agents: {valid_ids}, or `default`."
+                        generated_text = f"Unknown agent `{target_agent}`. Available agents: {valid_ids}, or `default`."
                 intent = "command_summon"
 
             elif cmd == "report":
                 token_target = cmd_arg.strip() if cmd_arg else ""
                 if not token_target:
                     generated_text = (
-                        "📊 **Autonomous Research Agent Report**\n\n"
+                        "**Autonomous Research Agent Report**\n\n"
                         "Please specify a token name or contract address:\n"
                         "`/report $ONELOVE`\n"
                         "`/report SOL`"
@@ -1664,11 +1664,11 @@ def process_message(
                         else:
                             generated_text = (
                                 f"{report_res.get('error', 'Insufficient credits.')}\n\n"
-                                f"💳 Top up your credits on your Zoe Dashboard (/billing)."
+                                f"Top up your credits on your Zoe Dashboard (/billing)."
                             )
                     except Exception as exc:
                         logger.error("Failed executing /report command: %s", exc)
-                        generated_text = f"⚠️ Failed to generate research report: {exc}"
+                        generated_text = f"Failed to generate research report: {exc}"
                 intent = "command_report"
 
         if generated_text is not None:
@@ -1927,7 +1927,7 @@ def process_message(
                         f"[TARGET ASSET]: {target}\n"
                         f"[LIVE SEARCH RESULTS]:\n{news_context}\n\n"
                         "Format your response cleanly for Telegram with NO markdown bold asterisks (do not use **):\n"
-                        f"📰 {target.upper()} Intelligence Brief\n"
+                        f"{target.upper()} Intelligence Brief\n"
                         "1. [Headline/Event Summary] (Source: [Source Name], [Date/Time])\n"
                         "2. [Headline/Event Summary] (Source: [Source Name], [Date/Time])\n"
                         "3. [Headline/Event Summary] (Source: [Source Name], [Date/Time])\n\n"
@@ -1966,7 +1966,7 @@ def process_message(
                 disclaimer = intel.get("disclaimer", "Social sentiment is speculative and does not constitute financial advice. Always DYOR.")
 
                 lines = [
-                    f"🐦 X Sentiment: {sentiment}",
+                    f"X Sentiment: {sentiment}",
                     f"Target: {target}",
                     f"Summary: {summary}",
                 ]
@@ -1991,7 +1991,7 @@ def process_message(
                     logger.warning("get_upcoming_events_sync failed for '%s': %s", target, exc)
 
                 if events:
-                    lines = [f"📅 Upcoming Catalysts for {target}"]
+                    lines = [f"Upcoming Catalysts for {target}"]
                     for ev in events[:3]:
                         d_str = ev.get("date", "Upcoming")
                         e_desc = ev.get("event", "Milestone event")
@@ -2057,7 +2057,7 @@ def process_message(
                         f"[QUERY]: {norm_msg.text}\n"
                         f"[LIVE WEB SEARCH RESULTS]:\n{search_context}\n\n"
                         "Format strictly for Telegram with clean plain text (NO markdown asterisks **):\n"
-                        "📰 Web3 Intelligence Brief\n"
+                        "Web3 Intelligence Brief\n"
                         "1. [Headline/Key Fact] (Source: [Source URL], [Timestamp])\n"
                         "2. [Headline/Key Fact] (Source: [Source URL], [Timestamp])\n"
                         "3. [Headline/Key Fact] (Source: [Source URL], [Timestamp])\n\n"
@@ -2212,7 +2212,7 @@ def process_message(
             scanned_token_context = ""
             if conversation_history:
                 for turn in reversed(conversation_history):
-                    if any(term in turn for term in ("CA:", "🪙", "Scanned Token Summary:", "Price: $")):
+                    if any(term in turn for term in ("CA:", "", "Scanned Token Summary:", "Price: $")):
                         has_scanned_token_in_history = True
                         scanned_token_context = turn
                         break

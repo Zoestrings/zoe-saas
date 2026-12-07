@@ -125,8 +125,8 @@ export default function WatchlistPage() {
       const res = await api.triggerWatchlistCheck()
       setCheckStatusMsg(
         res.alerts_count > 0
-          ? `⚠️ Sweep complete: ${res.alerts_count} new alert(s) triggered!`
-          : `✅ Sweep complete: All ${items.length} token(s) healthy. No critical liquidity drops.`
+          ? `Sweep complete: ${res.alerts_count} new alert(s) triggered.`
+          : `Sweep complete: All ${items.length} token(s) healthy. No critical liquidity drops.`
       )
       await loadData()
       setTimeout(() => setCheckStatusMsg(null), 6000)
@@ -453,7 +453,7 @@ export default function WatchlistPage() {
                       {/* Alerts & Risk Status Column */}
                       <TableCell className="py-4 px-5 text-xs">
                         {matchingAlert ? (
-                          <div 
+                          <div
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 animate-pulse cursor-help"
                             title={matchingAlert.message}
                           >

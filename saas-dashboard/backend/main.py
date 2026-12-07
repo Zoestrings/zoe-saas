@@ -2341,7 +2341,7 @@ async def verify_solana_usdt_payment(
                         pre_ui = float(pre_map[idx].get("uiTokenAmount", {}).get("uiAmount") or 0.0)
 
                     transferred = post_ui - pre_ui
-                    if transferred >= (required_amount_usdt - 0.5):
+                    if transferred >= required_amount_usdt:
                         return True, f"Verified transfer of {transferred:,.2f} USDT/USDC to Zoe wallet."
 
             # Fallback inspection: parsed instructions
@@ -2365,19 +2365,19 @@ async def verify_solana_usdt_payment(
 
                         if amt is not None:
                             try:
-                                if float(amt) >= 19_000_000:
-                                    return True, "Verified SPL token transfer of 20 USDT to Zoe."
+                                if float(amt) >= (required_amount_usdt * 1_000_000):
+                                    return True, f"Verified SPL token transfer of {required_amount_usdt:,.2f} USDT to Zoe."
                             except (ValueError, TypeError):
                                 pass
 
                         if ui_amt is not None:
                             try:
-                                if float(ui_amt) >= 19.5:
+                                if float(ui_amt) >= required_amount_usdt:
                                     return True, f"Verified SPL token transfer of {ui_amt} USDT to Zoe."
                             except (ValueError, TypeError):
                                 pass
 
-            return False, f"Could not verify 20 USDT transfer to wallet {ZOE_SOLANA_WALLET} in this transaction."
+            return False, f"Could not verify {required_amount_usdt:,.2f} USDT transfer to wallet {ZOE_SOLANA_WALLET} in this transaction."
 
     except Exception as exc:
         return False, f"Verification failed due to network/RPC error: {str(exc)}"
@@ -3363,15 +3363,37 @@ async def investigate_token(
             detail="Contract address cannot be empty.",
         )
 
-    # Check user subscription entitlement
-    user_id = current_user.get("id")
+    # Check user subscription entitlement & atomically deduct 15 credits
+    user_id = str(current_user.get("id") or "")
+    role = str(current_user.get("role") or "user")
     entitlement = get_user_entitlement(user_id)
     is_pro = entitlement.get("is_pro", False)
+
+    from zoe.billing.credit_manager import CreditManager
+    tx_id: Optional[str] = None
+    if role != "super_admin":
+        ok, msg, _remaining, tx_id = CreditManager.deduct_credits(
+            user_id=user_id,
+            amount=15,
+            action_type="token_scan",
+            metadata={"contract_address": ca},
+        )
+        if not ok:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=msg,
+            )
 
     from zoe.tools.scanner import scan_solana_token
     try:
         report = await scan_solana_token(ca)
     except Exception as exc:
+        if tx_id:
+            CreditManager.refund_credits(
+                user_id=user_id,
+                transaction_id=tx_id,
+                reason=f"Investigation scan failed: {exc}",
+            )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Investigation scan failed: {str(exc)}",
@@ -3887,46 +3909,107 @@ async def verify_billing_payment(
     if not inv_id or not tx_hash:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invoice ID and TxID are required.")
 
-    inv_amount_usdt = 20.0
-    inv_credit_amount = 0
     client = get_supabase()
+    inv_row: Optional[Dict[str, Any]] = None
+
+    # 1. Strict Invoice Ownership Check (IDOR Protection)
     if client:
         try:
-            inv_res = client.table("invoices").select("*").eq("id", inv_id).execute()
+            inv_res = (
+                client.table("invoices")
+                .select("*")
+                .eq("id", inv_id)
+                .eq("user_id", str(user_id))
+                .execute()
+            )
             if inv_res.data:
                 inv_row = inv_res.data[0]
-                inv_amount_usdt = float(inv_row.get("amount_usdt") or 20.0)
-                tier_val = str(inv_row.get("tier") or "")
-                if tier_val.startswith("credits_"):
-                    try:
-                        inv_credit_amount = int(tier_val.split("_")[1])
-                    except Exception:
-                        pass
-                if inv_credit_amount == 0:
-                    if abs(inv_amount_usdt - 5.0) < 0.01:
-                        inv_credit_amount = 500
-                    elif abs(inv_amount_usdt - 15.0) < 0.01:
-                        inv_credit_amount = 1600
-                    elif abs(inv_amount_usdt - 40.0) < 0.01:
-                        inv_credit_amount = 4500
         except Exception as exc:
-            print(f"[WARNING] Could not fetch invoice details: {exc}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to verify invoice ownership: {exc}",
+            )
+    else:
+        conn_inv = get_dev_db()
+        row = conn_inv.execute(
+            "SELECT id, user_id, amount_usdt, status, tx_hash, created_at FROM dev_invoices WHERE id = ? AND user_id = ?",
+            (inv_id, str(user_id)),
+        ).fetchone()
+        if row:
+            inv_row = {
+                "id": row[0],
+                "user_id": row[1],
+                "amount_usdt": row[2],
+                "status": row[3],
+                "tx_hash": row[4],
+                "created_at": row[5],
+            }
 
-    # Duplicate tx_hash replay protection
-    from zoe.billing.credit_manager import EntitlementEngine
-    conn_pay = get_dev_db()
-    EntitlementEngine.ensure_unified_schema(conn_pay)
-    dup_tx = conn_pay.execute(
-        "SELECT id FROM payment_transactions WHERE tx_hash = ?",
-        (tx_hash,),
-    ).fetchone()
-    if dup_tx:
+    if not inv_row:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Duplicate transaction hash: this payment has already been verified and credited.",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invoice not found or does not belong to the authenticated user.",
         )
 
-    # On-chain Solana verification with invoice's required amount
+    if str(inv_row.get("status") or "").lower() == "paid":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This invoice has already been paid.",
+        )
+
+    inv_amount_usdt = float(inv_row.get("amount_usdt") or 0.0)
+    if inv_amount_usdt <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid invoice amount.",
+        )
+
+    inv_credit_amount = 0
+    tier_val = str(inv_row.get("tier") or "")
+    if tier_val.startswith("credits_"):
+        try:
+            inv_credit_amount = int(tier_val.split("_")[1])
+        except Exception:
+            pass
+    if inv_credit_amount == 0 and tier_val != "pro":
+        if abs(inv_amount_usdt - 5.0) < 0.01:
+            inv_credit_amount = 500
+        elif abs(inv_amount_usdt - 15.0) < 0.01:
+            inv_credit_amount = 1600
+        elif abs(inv_amount_usdt - 40.0) < 0.01:
+            inv_credit_amount = 4500
+
+    # 2. Persistent Replay Protection (Supabase primary, SQLite fallback)
+    if client:
+        try:
+            dup_res = client.table("payment_transactions").select("id").eq("tx_hash", tx_hash).execute()
+            if dup_res.data:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Duplicate transaction hash: this payment has already been verified and credited.",
+                )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to check payment replay protection: {exc}",
+            )
+    else:
+        from zoe.billing.credit_manager import EntitlementEngine
+        conn_pay = get_dev_db()
+        EntitlementEngine.ensure_unified_schema(conn_pay)
+        dup_tx = conn_pay.execute(
+            "SELECT id FROM payment_transactions WHERE tx_hash = ?",
+            (tx_hash,),
+        ).fetchone()
+        if dup_tx:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Duplicate transaction hash: this payment has already been verified and credited.",
+            )
+
+    # 3. On-chain Solana verification with exact invoice required amount
     verified, reason = await verify_solana_usdt_payment(tx_hash, required_amount_usdt=inv_amount_usdt)
     if not verified:
         raise HTTPException(
@@ -3934,17 +4017,46 @@ async def verify_billing_payment(
             detail=f"Payment verification failed: {reason}",
         )
 
-    EntitlementEngine.record_verified_payment(
-        user_id=str(user_id),
-        invoice_id=inv_id,
-        tx_hash=tx_hash,
-        amount_usdt=inv_amount_usdt,
-        credits_to_grant=0,  # Bundle credits or Pro plan granted below
-        db_conn=conn_pay,
-    )
-
     now_dt = datetime.now(timezone.utc)
     now_iso = now_dt.isoformat()
+
+    # 4. Record verified payment persistently so tx_hash can never be replayed
+    if client:
+        try:
+            client.table("payment_transactions").insert({
+                "id": str(uuid.uuid4()),
+                "user_id": str(user_id),
+                "organization_id": f"org_{str(user_id)[:12]}",
+                "invoice_id": inv_id,
+                "tx_hash": tx_hash,
+                "amount_usdt": inv_amount_usdt,
+                "currency": "USDT_SOL",
+                "status": "verified",
+                "verified_at": now_iso,
+                "created_at": now_iso,
+            }).execute()
+        except Exception as exc:
+            # Unique constraint violation on tx_hash -> concurrent replay
+            if "duplicate" in str(exc).lower() or "unique" in str(exc).lower():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Duplicate transaction hash: this payment has already been verified and credited.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to persist verified payment transaction: {exc}",
+            )
+    else:
+        from zoe.billing.credit_manager import EntitlementEngine
+        conn_pay = get_dev_db()
+        EntitlementEngine.record_verified_payment(
+            user_id=str(user_id),
+            invoice_id=inv_id,
+            tx_hash=tx_hash,
+            amount_usdt=inv_amount_usdt,
+            credits_to_grant=0,
+            db_conn=conn_pay,
+        )
 
     # Case A: Credit Bundle Top-Up
     if inv_credit_amount > 0:
@@ -3974,6 +4086,18 @@ async def verify_billing_payment(
                     "user_id": user_id,
                     "credits": new_credits,
                     "updated_at": now_iso,
+                }).execute()
+
+                client.table("credit_transactions").insert({
+                    "id": str(uuid.uuid4()),
+                    "user_id": str(user_id),
+                    "organization_id": f"org_{str(user_id)[:12]}",
+                    "amount": inv_credit_amount,
+                    "balance_after": new_credits,
+                    "tx_type": "topup",
+                    "reference_id": inv_id,
+                    "metadata_json": {"invoice_id": inv_id, "tx_hash": tx_hash},
+                    "created_at": now_iso,
                 }).execute()
             except Exception as exc:
                 print(f"[WARNING] Failed to update credits in Supabase: {exc}")
@@ -5541,10 +5665,44 @@ async def get_wallet_intelligence_endpoint(
     address: str,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    """Audit Solana wallet portfolio, PnL, holdings, whale tier, and flex curve."""
+    """Audit Solana wallet portfolio, PnL, holdings, whale tier, and flex curve (10 credits)."""
+    user_id = str(current_user.get("id", ""))
+    role = str(current_user.get("role", "user"))
+    from zoe.billing.credit_manager import CreditManager
+    tx_id: Optional[str] = None
+
+    if role != "super_admin":
+        ok, msg, _remaining, tx_id = CreditManager.deduct_credits(
+            user_id=user_id,
+            amount=10,
+            action_type="wallet_audit",
+            metadata={"wallet_address": address},
+        )
+        if not ok:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=msg,
+            )
+
     from zoe.tools.wallet_intel import get_wallet_flex
-    data = await get_wallet_flex(address)
+    try:
+        data = await get_wallet_flex(address)
+    except Exception as exc:
+        if tx_id:
+            CreditManager.refund_credits(
+                user_id=user_id,
+                transaction_id=tx_id,
+                reason=f"Wallet audit failed: {exc}",
+            )
+        raise HTTPException(status_code=500, detail=f"Wallet audit failed: {exc}")
+
     if "error" in data:
+        if tx_id:
+            CreditManager.refund_credits(
+                user_id=user_id,
+                transaction_id=tx_id,
+                reason=f"Wallet audit error: {data['error']}",
+            )
         raise HTTPException(status_code=400, detail=data["error"])
     return data
 
@@ -6167,6 +6325,61 @@ def get_admin_billing_overview(
     current_user: Dict[str, Any] = Depends(require_super_admin),
 ):
     """Super Admin: view total revenue, active subscriptions, failed payments, and credit audit log."""
+    client = get_supabase()
+    if client:
+        try:
+            paid_res = client.table("invoices").select("amount_usdt").eq("status", "paid").execute()
+            total_rev = sum(float(r.get("amount_usdt") or 0.0) for r in (paid_res.data or []))
+
+            subs_res = client.table("entitlements").select("user_id").eq("plan", "pro").execute()
+            active_subs = len(subs_res.data or [])
+
+            failed_res = (
+                client.table("payment_transactions")
+                .select("id, user_id, invoice_id, amount_usdt, failure_reason, created_at")
+                .eq("status", "failed")
+                .order("created_at", desc=True)
+                .limit(20)
+                .execute()
+            )
+            tx_res = (
+                client.table("credit_transactions")
+                .select("id, user_id, amount, balance_after, tx_type, metadata_json, created_at")
+                .order("created_at", desc=True)
+                .limit(25)
+                .execute()
+            )
+            return {
+                "total_revenue_usdt": total_rev,
+                "active_subscriptions": active_subs,
+                "failed_payments": [
+                    {
+                        "id": str(r.get("id", "")),
+                        "user_id": str(r.get("user_id", "")),
+                        "invoice_id": str(r.get("invoice_id", "")),
+                        "amount_usdt": float(r.get("amount_usdt") or 0.0),
+                        "reason": r.get("failure_reason"),
+                        "created_at": str(r.get("created_at", "")),
+                    }
+                    for r in (failed_res.data or [])
+                ],
+                "recent_credit_transactions": [
+                    {
+                        "id": str(r.get("id", "")),
+                        "user_id": str(r.get("user_id", "")),
+                        "amount": int(r.get("amount") or 0),
+                        "balance_after": int(r.get("balance_after") or 0),
+                        "action_type": str(r.get("tx_type", "")),
+                        "status": "completed",
+                        "metadata": r.get("metadata_json"),
+                        "created_at": str(r.get("created_at", "")),
+                    }
+                    for r in (tx_res.data or [])
+                ],
+            }
+        except Exception as exc:
+            print(f"[WARNING] Failed to fetch Supabase admin billing overview: {exc}")
+
     from zoe.billing.credit_manager import EntitlementEngine
     conn = get_dev_db()
     EntitlementEngine.ensure_unified_schema(conn)

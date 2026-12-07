@@ -61,6 +61,20 @@ class CreditManager:
     """Thread-safe and concurrency-safe Credit and Billing Manager."""
 
     @classmethod
+    def _get_supabase(cls):
+        """Return Supabase client when configured, otherwise None (SQLite fallback)."""
+        url = os.getenv("SUPABASE_URL", "").strip()
+        key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
+        if not url or not key:
+            return None
+        try:
+            from supabase import create_client
+            return create_client(url, key)
+        except Exception as exc:
+            logger.warning("Failed to initialize Supabase client in CreditManager: %s", exc)
+            return None
+
+    @classmethod
     def get_action_cost(cls, action_type: str) -> int:
         """Return standardized credit cost for an action."""
         return DEFAULT_ACTION_COSTS.get(action_type, 1)
@@ -125,11 +139,33 @@ class CreditManager:
 
     @classmethod
     def get_balance(cls, user_id: str, db_conn: Optional[sqlite3.Connection] = None) -> Tuple[int, str]:
-        """Retrieve user balance and plan fail-closed."""
+        """Retrieve user balance and plan fail-closed (Supabase primary, SQLite fallback)."""
         if not user_id or not str(user_id).strip():
             return 0, "free"
 
         user_id_str = str(user_id).strip()
+        if db_conn is None:
+            sb = cls._get_supabase()
+            if sb is not None:
+                try:
+                    res = sb.table("entitlements").select("credits, plan, expires_at").eq("user_id", user_id_str).execute()
+                    if not res.data:
+                        now_iso = datetime.now(timezone.utc).isoformat()
+                        sb.table("entitlements").insert({
+                            "user_id": user_id_str,
+                            "plan": "free",
+                            "credits": 50,
+                            "updated_at": now_iso,
+                        }).execute()
+                        return 50, "free"
+                    row = res.data[0]
+                    credits = int(row.get("credits") or 0)
+                    plan = str(row.get("plan") or "free")
+                    return credits, plan
+                except Exception as exc:
+                    logger.error("Supabase get_balance failed closed for %s: %s", user_id_str, exc)
+                    return 0, "free"
+
         own_conn = False
         conn = db_conn
 
@@ -194,6 +230,110 @@ class CreditManager:
         user_id_str = str(user_id).strip()
         now_iso = datetime.now(timezone.utc).isoformat()
         metadata_str = json.dumps(metadata or {})
+
+        # Supabase Primary Path (when no explicit SQLite db_conn is passed)
+        if db_conn is None:
+            sb = cls._get_supabase()
+            if sb is not None:
+                try:
+                    if idempotency_key:
+                        ex = (
+                            sb.table("credit_transactions")
+                            .select("id, balance_after")
+                            .eq("idempotency_key", idempotency_key)
+                            .execute()
+                        )
+                        if ex.data:
+                            row = ex.data[0]
+                            return (
+                                True,
+                                f"Idempotent replay: already deducted. Remaining balance: {int(row.get('balance_after') or 0)}.",
+                                int(row.get("balance_after") or 0),
+                                str(row.get("id")),
+                            )
+
+                    for _attempt in range(3):
+                        res = (
+                            sb.table("entitlements")
+                            .select("credits, plan, expires_at")
+                            .eq("user_id", user_id_str)
+                            .execute()
+                        )
+                        if not res.data:
+                            sb.table("entitlements").insert({
+                                "user_id": user_id_str,
+                                "plan": "free",
+                                "credits": 50,
+                                "updated_at": now_iso,
+                            }).execute()
+                            current_credits = 50
+                            plan = "free"
+                            expires_at = None
+                        else:
+                            row = res.data[0]
+                            current_credits = int(row.get("credits") or 0)
+                            plan = str(row.get("plan") or "free")
+                            expires_at = row.get("expires_at")
+
+                        is_pro = False
+                        if plan == "pro":
+                            if not expires_at:
+                                is_pro = True
+                            else:
+                                try:
+                                    exp_dt = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+                                    if exp_dt > datetime.now(timezone.utc):
+                                        is_pro = True
+                                except Exception:
+                                    is_pro = True
+
+                        effective_cost = (
+                            0
+                            if (is_pro and action_type in ("basic_chat", "general_query", "web_search", "token_scan"))
+                            else amount
+                        )
+
+                        if current_credits < effective_cost:
+                            return (
+                                False,
+                                f"Insufficient credits: {action_type} requires {effective_cost} credits, balance is {current_credits}.",
+                                current_credits,
+                                None,
+                            )
+
+                        new_balance = current_credits - effective_cost
+                        if effective_cost > 0:
+                            # Atomic conditional update: fails if concurrent write altered credits or credits < effective_cost
+                            upd = (
+                                sb.table("entitlements")
+                                .update({"credits": new_balance, "updated_at": now_iso})
+                                .eq("user_id", user_id_str)
+                                .eq("credits", current_credits)
+                                .gte("credits", effective_cost)
+                                .execute()
+                            )
+                            if not upd.data:
+                                continue
+
+                        tx_id = str(uuid.uuid4())
+                        sb.table("credit_transactions").insert({
+                            "id": tx_id,
+                            "user_id": user_id_str,
+                            "organization_id": f"org_{user_id_str[:12]}",
+                            "amount": -effective_cost if effective_cost > 0 else 0,
+                            "balance_after": new_balance,
+                            "tx_type": "deduction",
+                            "idempotency_key": idempotency_key,
+                            "metadata_json": {**(metadata or {}), "action_type": action_type},
+                            "created_at": now_iso,
+                        }).execute()
+                        return True, f"Deducted {effective_cost} credits. Remaining balance: {new_balance}.", new_balance, tx_id
+
+                    return False, f"Concurrent balance conflict for {action_type}. Please retry.", 0, None
+                except Exception as exc:
+                    logger.error("Supabase credit deduction failed closed for %s: %s", user_id_str, exc)
+                    return False, f"⚠️ Billing Service Unavailable: {exc}", 0, None
+
         own_conn = False
         conn = db_conn
 
@@ -342,6 +482,43 @@ class CreditManager:
 
         user_id_str = str(user_id).strip()
         now_iso = datetime.now(timezone.utc).isoformat()
+
+        if db_conn is None:
+            sb = cls._get_supabase()
+            if sb is not None:
+                try:
+                    orig_res = sb.table("credit_transactions").select("id, user_id, amount, tx_type").eq("id", transaction_id).execute()
+                    if not orig_res.data:
+                        return False, f"Original transaction '{transaction_id}' not found.", 0
+                    orig = orig_res.data[0]
+                    if str(orig.get("user_id")) != user_id_str:
+                        return False, "Transaction does not belong to this user.", 0
+                    if orig.get("tx_type") != "deduction":
+                        return False, f"Cannot refund transaction of type '{orig.get('tx_type')}'.", 0
+                    already = sb.table("credit_transactions").select("id").eq("reference_id", transaction_id).eq("tx_type", "refund").execute()
+                    if already.data:
+                        return False, f"Transaction '{transaction_id}' has already been refunded.", 0
+                    refund_amt = abs(int(orig.get("amount") or 0))
+                    ent_res = sb.table("entitlements").select("credits").eq("user_id", user_id_str).execute()
+                    cur_bal = int(ent_res.data[0].get("credits") or 0) if ent_res.data else 0
+                    new_bal = cur_bal + refund_amt
+                    sb.table("entitlements").update({"credits": new_bal, "updated_at": now_iso}).eq("user_id", user_id_str).execute()
+                    sb.table("credit_transactions").insert({
+                        "id": str(uuid.uuid4()),
+                        "user_id": user_id_str,
+                        "organization_id": f"org_{user_id_str[:12]}",
+                        "amount": refund_amt,
+                        "balance_after": new_bal,
+                        "tx_type": "refund",
+                        "reference_id": transaction_id,
+                        "metadata_json": {"reason": reason, "original_tx": transaction_id},
+                        "created_at": now_iso,
+                    }).execute()
+                    return True, f"Successfully refunded {refund_amt} credits. New balance: {new_bal}.", new_bal
+                except Exception as exc:
+                    logger.error("Supabase refund failed for %s: %s", user_id_str, exc)
+                    return False, f"Database error during refund: {exc}", 0
+
         own_conn = False
         conn = db_conn
 
@@ -439,6 +616,38 @@ class CreditManager:
 
         target_str = str(target_user_id).strip()
         now_iso = datetime.now(timezone.utc).isoformat()
+
+        if db_conn is None:
+            sb = cls._get_supabase()
+            if sb is not None:
+                try:
+                    ent_res = sb.table("entitlements").select("credits, plan").eq("user_id", target_str).execute()
+                    current_bal = int(ent_res.data[0].get("credits") or 0) if ent_res.data else 50
+                    plan_val = str(ent_res.data[0].get("plan") or "free") if ent_res.data else "free"
+                    new_bal = current_bal + amount
+                    if new_bal < 0:
+                        return False, f"Adjustment would result in negative balance ({new_bal}).", current_bal
+                    sb.table("entitlements").upsert({
+                        "user_id": target_str,
+                        "plan": plan_val,
+                        "credits": new_bal,
+                        "updated_at": now_iso,
+                    }).execute()
+                    sb.table("credit_transactions").insert({
+                        "id": str(uuid.uuid4()),
+                        "user_id": target_str,
+                        "organization_id": f"org_{target_str[:12]}",
+                        "amount": amount,
+                        "balance_after": new_bal,
+                        "tx_type": "admin_adjustment",
+                        "metadata_json": {"adjusted_by": admin_user_id, "reason": reason},
+                        "created_at": now_iso,
+                    }).execute()
+                    return True, f"Adjusted credits by {amount:+d}. New balance: {new_bal}.", new_bal
+                except Exception as exc:
+                    logger.error("Supabase admin adjustment failed: %s", exc)
+                    return False, f"Database error during admin adjustment: {exc}", 0
+
         own_conn = False
         conn = db_conn
 

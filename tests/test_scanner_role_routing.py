@@ -118,8 +118,12 @@ def test_investigation_history_tenant_isolation_and_super_admin_global_view(tmp_
 
 def test_post_investigate_persists_under_authenticated_session_user(tmp_path, monkeypatch):
     conn = _setup_dev_db(tmp_path)
+    from zoe.billing.credit_manager import CreditManager
+    CreditManager.ensure_schema(conn)
     monkeypatch.setattr(backend_main, "get_supabase", lambda: None)
     monkeypatch.setattr(backend_main, "get_dev_db", lambda: conn)
+    monkeypatch.setattr(CreditManager, "_get_supabase", classmethod(lambda cls: None))
+    monkeypatch.setattr(CreditManager, "_get_dev_db_path", classmethod(lambda cls: tmp_path / "scanner_routing_test.db"))
 
     async def _fake_scan(ca: str):
         return {

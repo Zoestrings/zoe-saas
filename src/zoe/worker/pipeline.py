@@ -94,88 +94,21 @@ def get_pipeline_supabase_client():
 
 def check_and_deduct_credit(user_id: Optional[str], action_type: str = "basic_chat") -> tuple[bool, str, int]:
     """
-    Checks if a user has sufficient credits or active Pro entitlement for the requested action.
-    Returns: (allowed: bool, message: str, balance: int)
-
-    Rules:
-    - If user is on 'pro' plan, they bypass deductions for basic actions ('basic_chat', 'web_search', 'token_scan'),
-      but still must pay credits for heavy features like 'contract_audit' and 'contract_generate'.
-    - If user has sufficient credits, deducts the amount from entitlements.credits.
-    - If insufficient credits, blocks the action and informs the user.
+    Atomically checks and deducts credits via CreditManager (Supabase primary, SQLite fallback).
+    Requires an authenticated user_id and fails closed on billing errors.
     """
     cost = CREDIT_COSTS.get(action_type, 1)
-    if not user_id:
-        return True, "Allowed", 999999
+    if not user_id or not str(user_id).strip():
+        return False, "Authentication required: unauthenticated requests cannot consume billed actions.", 0
 
     from zoe.billing.credit_manager import CreditManager
-    client = get_pipeline_supabase_client()
-    if not client:
-        # Use local SQLite CreditManager for atomic concurrency and auditing
-        success, msg, bal, _ = CreditManager.deduct_credits(
-            user_id=str(user_id),
-            amount=cost,
-            action_type=action_type,
-            metadata={"source": "telegram_pipeline"},
-        )
-        return success, msg, bal
-
-    try:
-        res = client.table("entitlements").select("plan, credits, expires_at").eq("user_id", str(user_id)).execute()
-        if not res.data:
-            # Grant default 10 complimentary starter credits if user not found
-            default_credits = 10
-            client.table("entitlements").insert({
-                "user_id": str(user_id),
-                "plan": "free",
-                "credits": default_credits,
-            }).execute()
-            user_plan = "free"
-            current_credits = default_credits
-            expires_at = None
-        else:
-            row = res.data[0]
-            user_plan = row.get("plan", "free")
-            current_credits = int(row.get("credits") or 0)
-            expires_at = row.get("expires_at")
-
-        is_pro = False
-        if user_plan == "pro":
-            if not expires_at:
-                is_pro = True
-            else:
-                from datetime import datetime, timezone
-                try:
-                    exp_dt = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
-                    if exp_dt > datetime.now(timezone.utc):
-                        is_pro = True
-                except Exception:
-                    is_pro = True
-
-        # Pro users bypass deduction for basic operations
-        if is_pro and action_type in ("basic_chat", "web_search", "token_scan"):
-            return True, f"Pro subscription active: {action_type} included unlimited.", current_credits
-
-        # Balance check
-        if current_credits < cost:
-            msg = (
-                f"⚠️ Insufficient Credits: {action_type.replace('_', ' ').title()} requires {cost} credits (${cost * 0.01:.2f} USDT), "
-                f"but your current balance is {current_credits} credits.\n\n"
-                f"💳 Top up your credits on your Zoe Dashboard (/billing) or upgrade to Pro for unlimited basic intelligence."
-            )
-            return False, msg, current_credits
-
-        # Deduct credits
-        new_balance = current_credits - cost
-        client.table("entitlements").update({"credits": new_balance}).eq("user_id", str(user_id)).execute()
-        return True, f"Deducted {cost} credits. Remaining balance: {new_balance}.", new_balance
-
-    except Exception as exc:
-        logger.warning(f"Error checking/deducting credits for user {user_id}: {exc}")
-        if action_type in ("basic_chat", "general_query"):
-            return True, "Graceful fallback for basic inquiry on database error", 10
-        if os.getenv("PYTEST_CURRENT_TEST"):
-            return True, "Pytest test environment credit bypass", 100
-        return False, "⚠️ Billing Service Temporarily Unavailable: Please try again shortly or contact support.", 0
+    success, msg, bal, _ = CreditManager.deduct_credits(
+        user_id=str(user_id).strip(),
+        amount=cost,
+        action_type=action_type,
+        metadata={"source": "telegram_pipeline"},
+    )
+    return success, msg, bal
 
 
 @dataclass

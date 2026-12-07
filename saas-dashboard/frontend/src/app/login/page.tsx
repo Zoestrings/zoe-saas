@@ -26,7 +26,12 @@ export default function LoginPage() {
 
     try {
       const res = await api.login(email.trim(), password)
-      if (res.user?.role === "super_admin") {
+      let role = res.user?.role
+      if (!role) {
+        const me = await api.getMe()
+        role = me.role
+      }
+      if (role === "super_admin") {
         router.push("/admin/overview")
       } else {
         router.push("/owner/dashboard")

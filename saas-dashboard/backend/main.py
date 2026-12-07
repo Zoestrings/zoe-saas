@@ -975,17 +975,28 @@ def _hash_password(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
-def _mint_dev_jwt(user_id: str, email: str) -> str:
+def _mint_dev_jwt(user_id: str, email: str, app_role: str = "project_owner") -> str:
     payload = {
         "sub": user_id,
         "email": email,
         "role": "authenticated",
+        "app_role": app_role,
         "aud": "authenticated",
     }
     secret = os.getenv("SUPABASE_JWT_SECRET", "dev-secret-key-1234567890")
     if not secret or secret == "your-supabase-jwt-secret":
         secret = "dev-secret-key-1234567890"
     return jwt.encode(payload, secret, algorithm="HS256")
+
+
+@app.get("/api/auth/me")
+async def get_auth_me(current_user: Dict[str, Any] = Depends(get_current_user)):
+    """Return the authenticated user's resolved identity and RBAC role."""
+    return {
+        "id": str(current_user.get("id", "")),
+        "email": str(current_user.get("email", "")),
+        "role": str(current_user.get("role", "project_owner")),
+    }
 
 
 @app.post("/api/auth/register", response_model=AuthResponse)

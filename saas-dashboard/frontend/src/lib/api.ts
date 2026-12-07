@@ -598,6 +598,7 @@ export function setToken(token: string): void {
   if (typeof window === "undefined") return
   try {
     localStorage.setItem(TOKEN_KEY, token)
+    document.cookie = `zoe_token=${encodeURIComponent(token)}; path=/; max-age=604800; SameSite=Lax`
   } catch (err) {
     console.error("Failed to save auth token to localStorage", err)
   }
@@ -607,6 +608,7 @@ export function removeToken(): void {
   if (typeof window === "undefined") return
   try {
     localStorage.removeItem(TOKEN_KEY)
+    document.cookie = "zoe_token=; path=/; max-age=0; SameSite=Lax"
   } catch (err) {
     console.error("Failed to remove auth token from localStorage", err)
   }
@@ -626,6 +628,8 @@ export function setUser(user: User): void {
   if (typeof window === "undefined") return
   try {
     localStorage.setItem(USER_KEY, JSON.stringify(user))
+    const roleVal = user?.role || "project_owner"
+    document.cookie = `zoe_role=${encodeURIComponent(roleVal)}; path=/; max-age=604800; SameSite=Lax`
   } catch (err) {
     console.error("Failed to save user to localStorage", err)
   }
@@ -635,6 +639,7 @@ export function removeUser(): void {
   if (typeof window === "undefined") return
   try {
     localStorage.removeItem(USER_KEY)
+    document.cookie = "zoe_role=; path=/; max-age=0; SameSite=Lax"
   } catch (err) {
     console.error("Failed to remove user from localStorage", err)
   }
@@ -730,6 +735,12 @@ export const api = {
     return res
   },
 
+  async getMe(): Promise<User> {
+    return apiRequest<User>("/api/auth/me", {
+      method: "GET",
+    })
+  },
+
   async login(email: string, password: string): Promise<AuthResponse> {
     const res = await apiRequest<AuthResponse>("/api/auth/login", {
       method: "POST",
@@ -738,8 +749,12 @@ export const api = {
     if (res.access_token) {
       setToken(res.access_token)
     }
-    if (res.user) {
+    if (res.user?.role) {
       setUser(res.user)
+    } else if (res.access_token) {
+      const me = await this.getMe()
+      setUser(me)
+      res.user = me
     }
     return res
   },

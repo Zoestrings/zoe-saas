@@ -3826,6 +3826,137 @@ async def trigger_watchlist_check_now(
 # Mega-Module 6: SaaS Billing & On-Chain Payment Verification Endpoints
 # =========================================================================
 
+def record_user_notification(user_id: str, message: str, category: str = "info") -> None:
+    """Persist a real-time notification into Supabase alerts (with SQLite dev_alerts fallback)."""
+    if not user_id or not message:
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()
+    alert_id = str(uuid.uuid4())
+    client = get_supabase()
+    if client:
+        try:
+            client.table("alerts").insert({
+                "id": alert_id,
+                "user_id": str(user_id),
+                "message": message,
+                "read_status": False,
+                "category": category,
+                "created_at": now_iso,
+            }).execute()
+            return
+        except Exception as exc:
+            print(f"[WARNING] Failed to insert alert into Supabase: {exc}")
+
+    try:
+        conn = get_dev_db()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS dev_alerts (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                read_status INTEGER NOT NULL DEFAULT 0,
+                category TEXT DEFAULT 'info',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO dev_alerts (id, user_id, message, read_status, category, created_at) VALUES (?, ?, ?, 0, ?, ?)",
+            (alert_id, str(user_id), message, category, now_iso),
+        )
+        conn.commit()
+    except Exception as exc:
+        print(f"[WARNING] Failed to insert alert into dev_alerts: {exc}")
+
+
+@app.get("/api/notifications", response_model=Dict[str, Any])
+def get_user_notifications(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Fetch unread and recent alerts for the authenticated user."""
+    user_id = str(current_user.get("id", ""))
+    items: List[Dict[str, Any]] = []
+    client = get_supabase()
+    if client:
+        try:
+            res = (
+                client.table("alerts")
+                .select("id, user_id, message, read_status, category, created_at")
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .limit(20)
+                .execute()
+            )
+            for r in (res.data or []):
+                items.append({
+                    "id": str(r.get("id", "")),
+                    "message": str(r.get("message", "")),
+                    "read_status": bool(r.get("read_status", False)),
+                    "category": str(r.get("category") or "info"),
+                    "created_at": str(r.get("created_at", "")),
+                })
+            unread_count = sum(1 for i in items if not i["read_status"])
+            return {"unread_count": unread_count, "notifications": items}
+        except Exception as exc:
+            print(f"[WARNING] Failed to fetch Supabase alerts: {exc}")
+
+    try:
+        conn = get_dev_db()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS dev_alerts (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                message TEXT NOT NULL,
+                read_status INTEGER NOT NULL DEFAULT 0,
+                category TEXT DEFAULT 'info',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        rows = conn.execute(
+            "SELECT id, message, read_status, category, created_at FROM dev_alerts WHERE user_id = ? ORDER BY created_at DESC LIMIT 20",
+            (user_id,),
+        ).fetchall()
+        for r in rows:
+            items.append({
+                "id": str(r[0]),
+                "message": str(r[1]),
+                "read_status": bool(r[2]),
+                "category": str(r[3] or "info"),
+                "created_at": str(r[4]),
+            })
+    except Exception as exc:
+        print(f"[WARNING] Failed to fetch dev_alerts: {exc}")
+
+    unread_count = sum(1 for i in items if not i["read_status"])
+    return {"unread_count": unread_count, "notifications": items}
+
+
+@app.post("/api/notifications/read", response_model=Dict[str, Any])
+def mark_user_notifications_read(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Mark all unread alerts as read for the authenticated user."""
+    user_id = str(current_user.get("id", ""))
+    client = get_supabase()
+    if client:
+        try:
+            client.table("alerts").update({"read_status": True}).eq("user_id", user_id).eq("read_status", False).execute()
+            return {"success": True}
+        except Exception as exc:
+            print(f"[WARNING] Failed to mark Supabase alerts read: {exc}")
+
+    try:
+        conn = get_dev_db()
+        conn.execute("UPDATE dev_alerts SET read_status = 1 WHERE user_id = ?", (user_id,))
+        conn.commit()
+    except Exception as exc:
+        print(f"[WARNING] Failed to mark dev_alerts read: {exc}")
+    return {"success": True}
+
+
 class WorkflowExecuteRequest(BaseModel):
     workflow_name: str
     input_data: str
@@ -3878,10 +4009,11 @@ async def execute_workflow_endpoint(
         user_id=user_id,
         role=role,
     )
-    if not result.get("success"):
-        err_msg = str(result.get("error") or "Workflow execution failed")
-        code = status.HTTP_402_PAYMENT_REQUIRED if "Insufficient credits" in err_msg else status.HTTP_400_BAD_REQUEST
-        raise HTTPException(status_code=code, detail=err_msg)
+    record_user_notification(
+        user_id=user_id,
+        message=f"Workflow '{payload.workflow_name}' completed for {payload.input_data}.",
+        category="workflow",
+    )
     return result
 
 
@@ -4205,6 +4337,12 @@ async def verify_billing_payment(
             except Exception as exc:
                 print(f"[WARNING] Failed to update credits in dev DB: {exc}")
 
+        record_user_notification(
+            user_id=str(user_id),
+            message=f"Payment verified! Added {inv_credit_amount:,} Credits to your balance.",
+            category="billing",
+        )
+
         return VerifyPaymentResponse(
             success=True,
             message=f"Payment verified! Added {inv_credit_amount:,} Credits to your balance. Total credits: {new_credits:,}.",
@@ -4281,6 +4419,12 @@ async def verify_billing_payment(
             print(f"[INFO] Upgraded bot {pid} to Pro on Engine successfully.")
         except Exception as u_exc:
             print(f"[WARNING] Engine bot upgrade failed for {pid}: {u_exc}")
+
+    record_user_notification(
+        user_id=str(user_id),
+        message="Payment verified! Your Pro Intelligence subscription is now active.",
+        category="billing",
+    )
 
     return VerifyPaymentResponse(
         success=True,

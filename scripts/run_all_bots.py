@@ -539,8 +539,7 @@ async def start_orchestrator(
 
         if not bot_instances:
             set_current_project("orchestrator")
-            logger.warning("No runnable bot instances initialized.")
-            return
+            logger.warning("No initial bot instances found; BYOB watcher will monitor for new deployments.")
 
         set_current_project("orchestrator")
         logger.info("Successfully initialized %d bot instance(s). Spawning workers...", len(bot_instances))
@@ -571,61 +570,128 @@ async def start_orchestrator(
             bot_manager.tasks[bot.project_id] = t
             tasks.append(t)
 
-        # Spawn 24-hour Autonomous Research Reporter background task (Pillar 3)
-        async def _daily_research_loop() -> None:
-            from zoe.agents.research_agent import generate_daily_report, _get_supabase_client
-            interval_seconds = 86400  # 24 hours
-            # Brief initial delay so bot polling & health API start smoothly
-            for _ in range(12):
-                if shutdown_event.is_set():
-                    return
-                await asyncio.sleep(5.0)
+        # Spawn 08:00 UTC Autonomous Research Reporter cron task (Pillar 3)
+        from zoe.agents.research_agent import schedule_daily_reports, _get_supabase_client
+
+        research_task = asyncio.create_task(
+            schedule_daily_reports(shutdown_event=shutdown_event, active_bots=bot_instances, target_hour_utc=8)
+        )
+        tasks.append(research_task)
+
+        # BYOB Watcher: polls Supabase every 60s for status='deploying' or unbooted active projects
+        async def watch_for_new_bots() -> None:
+            import yaml
+            from zoe.security.encryption import decrypt_secret
+
+            projects_dir = Path("config/projects")
+            projects_dir.mkdir(parents=True, exist_ok=True)
 
             while not shutdown_event.is_set():
                 try:
-                    active_projects: Dict[str, Dict[str, Optional[str]]] = {}
-                    for b in bot_instances:
-                        active_projects[b.project_id] = {
-                            "name": b.config.get("project_name") or b.project_id,
-                            "token_address": b.config.get("token_address"),
-                        }
-
                     sb_client = _get_supabase_client()
                     if sb_client:
-                        try:
-                            res = sb_client.table("projects").select("id, name, token_address, active").eq("active", True).execute()
-                            for row in (res.data or []):
-                                pid = str(row.get("id", "")).strip()
-                                if pid:
-                                    active_projects[pid] = {
-                                        "name": row.get("name"),
-                                        "token_address": row.get("token_address"),
-                                    }
-                        except Exception as exc:
-                            logger.warning("Daily research scheduler could not query Supabase projects: %s", exc)
+                        res = (
+                            sb_client.table("projects")
+                            .select("id, name, status, active, telegram_bot_token, bot_token, telegram_group_id, token_address")
+                            .execute()
+                        )
+                        for row in (res.data or []):
+                            pid = str(row.get("id") or "").strip()
+                            if not pid:
+                                continue
+                            status_val = str(row.get("status") or "").lower()
+                            is_active = bool(row.get("active", True))
+                            existing_task = bot_manager.tasks.get(pid)
+                            already_running = existing_task is not None and not existing_task.done()
+                            if already_running:
+                                continue
+                            if status_val != "deploying" and not (is_active and status_val in ("live", "active")):
+                                continue
 
-                    for pid, meta in active_projects.items():
-                        if shutdown_event.is_set():
-                            break
-                        try:
-                            await generate_daily_report(
-                                project_id=pid,
-                                project_name=meta.get("name"),
-                                token_address=meta.get("token_address"),
+                            raw_token = str(row.get("telegram_bot_token") or row.get("bot_token") or "").strip()
+                            if not raw_token:
+                                continue
+                            try:
+                                bot_token = decrypt_secret(raw_token) if raw_token.startswith("gAAAAA") else raw_token
+                            except Exception:
+                                bot_token = raw_token
+
+                            cfg_path = projects_dir / f"{pid}.yaml"
+                            sec_path = projects_dir / f"{pid}.secrets.yaml"
+                            if not cfg_path.exists():
+                                cfg_data = {
+                                    "project": {"id": pid, "name": row.get("name") or pid, "active": 1},
+                                    "platform": "telegram",
+                                    "telegram": {
+                                        "group_id": str(row.get("telegram_group_id") or ""),
+                                        "poll_interval_seconds": 0.2,
+                                    },
+                                }
+                                cfg_path.write_text(yaml.safe_dump(cfg_data), encoding="utf-8")
+                            if not sec_path.exists():
+                                sec_data = {
+                                    "bot_token": bot_token,
+                                    "hmac_key": "default_hmac_key_32_characters_minimum",
+                                }
+                                sec_path.write_text(yaml.safe_dump(sec_data), encoding="utf-8")
+
+                            cfg = load_project_config(pid)
+                            sec = load_project_secrets(pid)
+                            conn_op = open_operational_db(data_dir / "operational" / "operational.db")
+                            conn_kb = open_official_knowledge_db(
+                                cfg.get("knowledge", {}).get("db_path") or (data_dir / "official_knowledge" / "official_knowledge.db")
                             )
-                        except Exception as exc:
-                            logger.error("Daily research report failed for project '%s': %s", pid, exc)
+                            conn_mem = open_community_memory_db(
+                                cfg.get("memory", {}).get("db_path") or (data_dir / "community_memory" / "community_memory.db")
+                            )
+                            stack.callback(conn_op.close)
+                            stack.callback(conn_kb.close)
+                            stack.callback(conn_mem.close)
+
+                            ensure_project_registered(
+                                conn_op,
+                                project_id=pid,
+                                name=cfg.get("project", {}).get("name", pid),
+                                telegram_group_id=str(cfg.get("telegram", {}).get("group_id", "")),
+                                config_json=json.dumps(cfg),
+                            )
+                            init_polling_state(conn_op, pid)
+
+                            adapter = PTBTelegramAdapter(bot_token=bot_token, request_timeout=30.0)
+                            llm = get_llm_client(pid)
+                            instance = BotInstance(
+                                project_id=pid,
+                                config=cfg,
+                                secrets=sec,
+                                db_conns={"operational": conn_op, "knowledge": conn_kb, "memory": conn_mem},
+                                adapter=adapter,
+                                llm_client=llm,
+                                model=shared_model,
+                            )
+                            bot_instances.append(instance)
+                            bot_manager.statuses[pid] = "running"
+                            bot_manager.configs[pid] = cfg
+                            bot_manager.started_at[pid] = datetime.now(timezone.utc).isoformat()
+                            bot_manager.shutdown_events[pid] = shutdown_event
+                            t = asyncio.create_task(run_bot_worker(instance, shutdown_event))
+                            bot_manager.tasks[pid] = t
+                            tasks.append(t)
+
+                            try:
+                                sb_client.table("projects").update({"status": "live"}).eq("id", pid).execute()
+                            except Exception as upd_exc:
+                                logger.warning("Could not update project '%s' status to live: %s", pid, upd_exc)
+                            logger.info("BYOB Watcher booted bot '%s' and marked status='live'.", pid)
                 except Exception as exc:
-                    logger.error("Unexpected error in daily research scheduler: %s", exc)
+                    logger.warning("BYOB watch_for_new_bots error: %s", exc)
 
-                # Wait 24 hours while respecting shutdown_event
-                elapsed = 0
-                while elapsed < interval_seconds and not shutdown_event.is_set():
+                for _ in range(12):
+                    if shutdown_event.is_set():
+                        return
                     await asyncio.sleep(5.0)
-                    elapsed += 5
 
-        research_task = asyncio.create_task(_daily_research_loop())
-        tasks.append(research_task)
+        byob_task = asyncio.create_task(watch_for_new_bots())
+        tasks.append(byob_task)
 
         # Stage F: Dynamic Integration Sync Loop (kills disconnected bots from platform_integrations)
         async def _integration_sync_loop() -> None:

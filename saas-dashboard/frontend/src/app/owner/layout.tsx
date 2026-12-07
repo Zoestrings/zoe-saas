@@ -30,6 +30,7 @@ import {
 import { getToken, getUser, removeToken, isSuperAdmin, User, api, EntitlementResponse } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { ZoeLogo } from "@/components/zoe-logo"
+import { NotificationBell } from "@/components/layout/notification-bell"
 import {
   Dialog,
   DialogContent,
@@ -366,6 +367,9 @@ export default function OwnerLayout({
 
       {/* Main Scoped Content */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-8 max-w-7xl mx-auto w-full relative">
+        <div className="hidden md:flex items-center justify-end mb-4 relative z-20">
+          <NotificationBell />
+        </div>
         {/* Subtle Brand Watermark in Bottom-Right Corner */}
         <div
           aria-hidden="true"

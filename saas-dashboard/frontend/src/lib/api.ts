@@ -898,6 +898,14 @@ export const api = {
     })
   },
 
+  async getNotifications(): Promise<{ unread_count: number; notifications: { id: string; message: string; read_status: boolean; category?: string; created_at: string }[] }> {
+    return apiRequest("/api/notifications", { method: "GET" })
+  },
+
+  async markNotificationsRead(): Promise<{ success: boolean }> {
+    return apiRequest("/api/notifications/read", { method: "POST" })
+  },
+
   async getAlerts(): Promise<SecurityAlert[]> {
     return apiRequest<SecurityAlert[]>("/api/alerts", {
       method: "GET",

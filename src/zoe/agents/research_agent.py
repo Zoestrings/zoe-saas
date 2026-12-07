@@ -338,3 +338,76 @@ async def generate_billed_token_report(
         "report_text": report_text,
         "credits_charged": credits_charged,
     }
+
+
+async def schedule_daily_reports(
+    shutdown_event: Optional[Any] = None,
+    active_bots: Optional[List[Any]] = None,
+    target_hour_utc: int = 8,
+) -> None:
+    """Background cron loop running daily at 08:00 UTC to generate reports for all active projects."""
+    import asyncio
+    from datetime import timedelta
+
+    def _is_stopped() -> bool:
+        return bool(shutdown_event is not None and shutdown_event.is_set())
+
+    while not _is_stopped():
+        now_utc = datetime.now(timezone.utc)
+        next_run = now_utc.replace(hour=target_hour_utc, minute=0, second=0, microsecond=0)
+        if next_run <= now_utc:
+            next_run = next_run + timedelta(days=1)
+
+        wait_seconds = max(1.0, (next_run - now_utc).total_seconds())
+        elapsed = 0.0
+        while elapsed < wait_seconds and not _is_stopped():
+            step = min(5.0, wait_seconds - elapsed)
+            await asyncio.sleep(step)
+            elapsed += step
+
+        if _is_stopped():
+            return
+
+        try:
+            active_projects: Dict[str, Dict[str, Optional[str]]] = {}
+            for b in (active_bots or []):
+                pid = getattr(b, "project_id", None)
+                cfg = getattr(b, "config", {}) or {}
+                if pid:
+                    active_projects[str(pid)] = {
+                        "name": cfg.get("project_name") or str(pid),
+                        "token_address": cfg.get("token_address"),
+                    }
+
+            sb_client = _get_supabase_client()
+            if sb_client:
+                try:
+                    res = (
+                        sb_client.table("projects")
+                        .select("id, name, token_address, active")
+                        .eq("active", True)
+                        .execute()
+                    )
+                    for row in (res.data or []):
+                        pid = str(row.get("id", "")).strip()
+                        if pid:
+                            active_projects[pid] = {
+                                "name": row.get("name"),
+                                "token_address": row.get("token_address"),
+                            }
+                except Exception as exc:
+                    logger.warning("Daily research cron could not query Supabase projects: %s", exc)
+
+            for pid, meta in active_projects.items():
+                if _is_stopped():
+                    break
+                try:
+                    await generate_daily_report(
+                        project_id=pid,
+                        project_name=meta.get("name"),
+                        token_address=meta.get("token_address"),
+                    )
+                except Exception as exc:
+                    logger.error("Daily research report failed for project '%s': %s", pid, exc)
+        except Exception as exc:
+            logger.error("Unexpected error in schedule_daily_reports: %s", exc)

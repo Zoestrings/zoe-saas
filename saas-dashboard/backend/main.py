@@ -3826,6 +3826,65 @@ async def trigger_watchlist_check_now(
 # Mega-Module 6: SaaS Billing & On-Chain Payment Verification Endpoints
 # =========================================================================
 
+class WorkflowExecuteRequest(BaseModel):
+    workflow_name: str
+    input_data: str
+    project_id: Optional[str] = ""
+
+
+@app.get("/api/workflows/templates", response_model=List[Dict[str, Any]])
+def list_workflow_templates_endpoint(
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """List available autonomous AI workflow templates and their credit costs."""
+    from zoe.agents.workflow_engine import WorkflowEngine
+    return WorkflowEngine.list_workflows()
+
+
+@app.post("/api/workflows/execute", response_model=Dict[str, Any])
+async def execute_workflow_endpoint(
+    payload: WorkflowExecuteRequest,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Execute an autonomous multi-step AI workflow with atomic credit metering."""
+    user_id = str(current_user.get("id", ""))
+    role = str(current_user.get("role", "project_owner"))
+
+    from zoe.agents.workflow_engine import WorkflowEngine
+    from zoe.billing.credit_manager import CreditManager
+
+    required_credits = WorkflowEngine.get_workflow_cost(payload.workflow_name)
+    if required_credits is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown workflow '{payload.workflow_name}'.",
+        )
+
+    if role != "super_admin":
+        balance, _plan = CreditManager.get_balance(user_id)
+        if balance < required_credits:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Insufficient credits: workflow '{payload.workflow_name}' requires "
+                    f"{required_credits} credits, current balance is {balance}."
+                ),
+            )
+
+    result = await WorkflowEngine.execute_workflow(
+        workflow_name=payload.workflow_name,
+        input_data=payload.input_data,
+        project_id=payload.project_id or "",
+        user_id=user_id,
+        role=role,
+    )
+    if not result.get("success"):
+        err_msg = str(result.get("error") or "Workflow execution failed")
+        code = status.HTTP_402_PAYMENT_REQUIRED if "Insufficient credits" in err_msg else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(status_code=code, detail=err_msg)
+    return result
+
+
 @app.post("/api/billing/create-invoice", response_model=CreateInvoiceResponse)
 def create_billing_invoice(
     payload: Optional[CreateInvoiceRequest] = None,

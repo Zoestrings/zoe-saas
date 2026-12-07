@@ -847,6 +847,23 @@ export const api = {
     })
   },
 
+  async getWorkflowTemplates(): Promise<any[]> {
+    return apiRequest<any[]>("/api/workflows/templates", {
+      method: "GET",
+    })
+  },
+
+  async executeWorkflow(workflowName: string, inputData: string, projectId = ""): Promise<any> {
+    return apiRequest<any>("/api/workflows/execute", {
+      method: "POST",
+      body: JSON.stringify({
+        workflow_name: workflowName,
+        input_data: inputData,
+        project_id: projectId,
+      }),
+    })
+  },
+
   async investigate(contractAddress: string): Promise<InvestigationReport> {
     return apiRequest<InvestigationReport>("/api/investigate", {
       method: "POST",

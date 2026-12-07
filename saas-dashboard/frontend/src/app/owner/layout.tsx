@@ -145,6 +145,7 @@ export default function OwnerLayout({
     {
       title: "AI Automation",
       items: [
+        { label: "Workflow Agents", href: "/owner/workflows", icon: Sparkles },
         { label: "AI Agents & Workflows", href: "/dashboard/agents", icon: Bot },
       ],
     },

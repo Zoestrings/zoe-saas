@@ -1468,6 +1468,62 @@ def process_message(
                             )
                 intent = "command_agent"
 
+            elif cmd in ("workflow", "wf"):
+                parts = (cmd_arg or "").strip().split(maxsplit=1)
+                if len(parts) < 2:
+                    generated_text = (
+                        "🤖 **Zoe Autonomous Workflow Engine**\n\n"
+                        "Usage: `/workflow <workflow_name> <input>`\n\n"
+                        "Available workflows:\n"
+                        "• `full_token_research` (45 credits) — e.g. `/workflow full_token_research 0x123...`\n"
+                        "• `project_health_check` (30 credits) — e.g. `/workflow project_health_check SOL`"
+                    )
+                else:
+                    wf_name = parts[0].strip().lower()
+                    wf_input = parts[1].strip()
+                    from zoe.agents.workflow_engine import WORKFLOW_DEFINITIONS, WorkflowEngine
+
+                    wf_meta = WORKFLOW_DEFINITIONS.get(wf_name)
+                    if not wf_meta:
+                        generated_text = (
+                            f"⚠️ Unknown workflow `{wf_name}`.\n"
+                            f"Available workflows: {', '.join(f'`{k}`' for k in WORKFLOW_DEFINITIONS.keys())}"
+                        )
+                    else:
+                        ack_msg = (
+                            f"🤖 Starting {wf_meta['title']} workflow. "
+                            f"This will use {wf_meta['total_credits']} credits. Please wait..."
+                        )
+                        try:
+                            import asyncio
+                            try:
+                                loop = asyncio.get_running_loop()
+                            except RuntimeError:
+                                loop = None
+
+                            user_ref = str(user_id_lookup or getattr(norm_msg, "sender_id", None) or "")
+                            coro = WorkflowEngine.execute_workflow(
+                                workflow_name=wf_name,
+                                input_data=wf_input,
+                                project_id=str(norm_msg.project_id or ""),
+                                user_id=user_ref,
+                            )
+                            if loop and loop.is_running():
+                                import concurrent.futures
+                                with concurrent.futures.ThreadPoolExecutor() as pool:
+                                    wf_res = pool.submit(asyncio.run, coro).result(timeout=60)
+                            else:
+                                wf_res = asyncio.run(coro)
+                        except Exception as exc:
+                            logger.error("WorkflowEngine execution failed: %s", exc)
+                            wf_res = {"success": False, "error": str(exc)}
+
+                        if wf_res.get("success"):
+                            generated_text = f"{ack_msg}\n\n{wf_res.get('report', '')}"
+                        else:
+                            generated_text = f"{ack_msg}\n\n⚠️ Workflow halted: {wf_res.get('error', 'Unknown error')}"
+                intent = "command_workflow"
+
             elif cmd == "nft":
                 nft_prompt = cmd_arg.strip() if cmd_arg else ""
                 if not nft_prompt:

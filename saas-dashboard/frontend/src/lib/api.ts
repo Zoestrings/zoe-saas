@@ -7,6 +7,10 @@ const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "https://zoe-saas-production.up.railway.app"
 ).replace(/\/$/, "")
 
+export function getApiBaseUrl(): string {
+  return API_BASE_URL
+}
+
 const TOKEN_KEY = "zoe_auth_token"
 const USER_KEY = "zoe_auth_user"
 
@@ -48,6 +52,11 @@ export interface Project {
   twitter_api_secret?: string | null
   twitter_access_token?: string | null
   twitter_access_secret?: string | null
+  logo_url?: string | null
+  website_url?: string | null
+  twitter_url?: string | null
+  telegram_url?: string | null
+  verified_badge?: boolean | null
 }
 
 export interface ConversationLogItem {
@@ -85,6 +94,11 @@ export interface CreateProjectPayload {
   twitter_api_secret?: string | null
   twitter_access_token?: string | null
   twitter_access_secret?: string | null
+  logo_url?: string | null
+  website_url?: string | null
+  twitter_url?: string | null
+  telegram_url?: string | null
+  verified_badge?: boolean | null
 }
 
 export interface InvestigationReport {
@@ -845,6 +859,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(settings),
     })
+  },
+
+  async uploadProjectBranding(projectId: string, formData: FormData): Promise<any> {
+    const token = getToken()
+    const base = getApiBaseUrl()
+    const res = await fetch(`${base}/api/projects/${encodeURIComponent(projectId)}/branding`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    })
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`
+      try {
+        const err = await res.json()
+        msg = err.detail || err.message || msg
+      } catch {}
+      throw new Error(msg)
+    }
+    return res.json()
   },
 
   async getWorkflowTemplates(): Promise<any[]> {

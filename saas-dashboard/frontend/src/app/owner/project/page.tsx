@@ -16,11 +16,17 @@ import {
   Inbox,
   ShieldCheck,
   Radar,
-  ArrowRight
+  ArrowRight,
+  Upload,
+  Globe,
+  BadgeCheck,
+  Loader2
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { api, Project } from "@/lib/api"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { api, Project, getApiBaseUrl } from "@/lib/api"
 
 export default function OwnerProjectPage() {
   const [projects, setProjects] = useState<Project[]>([])
@@ -28,6 +34,14 @@ export default function OwnerProjectPage() {
   const [loading, setLoading] = useState(true)
   const [copiedCA, setCopiedCA] = useState<string | null>(null)
   const [copiedGroup, setCopiedGroup] = useState<string | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [websiteUrl, setWebsiteUrl] = useState("")
+  const [twitterUrl, setTwitterUrl] = useState("")
+  const [telegramUrl, setTelegramUrl] = useState("")
+  const [savingBranding, setSavingBranding] = useState(false)
+  const [brandingMsg, setBrandingMsg] = useState<string | null>(null)
+  const [brandingErr, setBrandingErr] = useState<string | null>(null)
 
   const copyToClipboard = (text: string, type: "ca" | "group") => {
     navigator.clipboard.writeText(text)
@@ -48,6 +62,15 @@ export default function OwnerProjectPage() {
       setProjects(list)
 
       if (list.length > 0) {
+        const p = list[0]
+        setWebsiteUrl(p.website_url || "")
+        setTwitterUrl(p.twitter_url || "")
+        setTelegramUrl(p.telegram_url || "")
+        if (p.logo_url) {
+          setLogoPreview(
+            p.logo_url.startsWith("http") ? p.logo_url : `${getApiBaseUrl()}${p.logo_url}`
+          )
+        }
         try {
           const settings = await api.getProjectSettings(list[0].id)
           if (settings && settings.custom_instructions) {
@@ -251,6 +274,143 @@ export default function OwnerProjectPage() {
                   </p>
                 )}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Branding & Identity */}
+          <Card className="bg-[#121212] border-neutral-800 rounded-3xl overflow-hidden shadow-2xl">
+            <CardHeader className="border-b border-neutral-800/80 pb-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-bold text-white flex items-center gap-2">
+                    <Globe className="h-5 w-5 text-[#00ff66]" />
+                    <span>Branding &amp; Identity</span>
+                    {project.verified_badge && (
+                      <BadgeCheck className="h-4 w-4 text-sky-400" aria-label="Verified Project" />
+                    )}
+                  </CardTitle>
+                  <CardDescription className="text-xs text-neutral-400">
+                    Upload your project logo and official links for your dashboard and bot scan reports.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  setSavingBranding(true)
+                  setBrandingMsg(null)
+                  setBrandingErr(null)
+                  try {
+                    const fd = new FormData()
+                    if (logoFile) fd.append("logo", logoFile)
+                    fd.append("website_url", websiteUrl)
+                    fd.append("twitter_url", twitterUrl)
+                    fd.append("telegram_url", telegramUrl)
+                    await api.uploadProjectBranding(project.id, fd)
+                    setBrandingMsg("Branding & official links saved.")
+                    setLogoFile(null)
+                    await loadProjectDetails()
+                  } catch (err: any) {
+                    setBrandingErr(err?.message || "Failed to save branding.")
+                  } finally {
+                    setSavingBranding(false)
+                  }
+                }}
+                className="space-y-4"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="h-16 w-16 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center overflow-hidden shrink-0">
+                    {logoPreview ? (
+                      <img src={logoPreview} alt={`${project.name} logo`} className="h-full w-full object-cover" />
+                    ) : (
+                      <Bot className="h-7 w-7 text-neutral-500" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="logo-upload" className="text-xs text-neutral-300">
+                      Project Logo (PNG or JPG, max 2MB)
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor="logo-upload"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-900 border border-neutral-700 hover:border-[#00ff66] text-xs text-white cursor-pointer"
+                      >
+                        <Upload className="h-3.5 w-3.5 text-[#00ff66]" />
+                        <span>Upload Logo</span>
+                      </label>
+                      <input
+                        id="logo-upload"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null
+                          if (file) {
+                            setLogoFile(file)
+                            setLogoPreview(URL.createObjectURL(file))
+                          }
+                        }}
+                      />
+                      {logoFile && (
+                        <span className="text-[11px] text-neutral-400 truncate max-w-[160px]">{logoFile.name}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="website-url" className="text-xs text-neutral-300">Website URL</Label>
+                    <Input
+                      id="website-url"
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      placeholder="https://yourproject.io"
+                      className="bg-[#0a0a0a] border-neutral-800 text-white text-xs h-9"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="twitter-url" className="text-xs text-neutral-300">Twitter / X URL</Label>
+                    <Input
+                      id="twitter-url"
+                      value={twitterUrl}
+                      onChange={(e) => setTwitterUrl(e.target.value)}
+                      placeholder="https://x.com/yourproject"
+                      className="bg-[#0a0a0a] border-neutral-800 text-white text-xs h-9"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="telegram-url" className="text-xs text-neutral-300">Telegram URL</Label>
+                    <Input
+                      id="telegram-url"
+                      value={telegramUrl}
+                      onChange={(e) => setTelegramUrl(e.target.value)}
+                      placeholder="https://t.me/yourproject"
+                      className="bg-[#0a0a0a] border-neutral-800 text-white text-xs h-9"
+                    />
+                  </div>
+                </div>
+
+                {brandingMsg && <p className="text-xs text-[#00ff66]">{brandingMsg}</p>}
+                {brandingErr && <p className="text-xs text-rose-400">{brandingErr}</p>}
+
+                <Button
+                  type="submit"
+                  disabled={savingBranding}
+                  className="bg-[#00ff66] hover:bg-[#00e65c] text-black font-bold text-xs h-9 px-5 rounded-full cursor-pointer"
+                >
+                  {savingBranding ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Branding"
+                  )}
+                </Button>
+              </form>
             </CardContent>
           </Card>
 

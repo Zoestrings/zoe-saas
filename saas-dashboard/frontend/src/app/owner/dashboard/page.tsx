@@ -23,7 +23,8 @@ import {
   ExternalLink,
   Flame,
   Clock,
-  CreditCard
+  CreditCard,
+  BadgeCheck
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -37,7 +38,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { api, Project, ProjectAnalytics, EntitlementResponse } from "@/lib/api"
+import { api, Project, ProjectAnalytics, EntitlementResponse, getApiBaseUrl } from "@/lib/api"
 
 export default function OwnerDashboardPage() {
   const [projects, setProjects] = useState<Project[]>([])
@@ -336,9 +337,23 @@ export default function OwnerDashboardPage() {
       {/* Welcoming Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-neutral-800/80">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Welcome back to {primaryProject.name}
+          <div className="flex items-center gap-3">
+            {primaryProject.logo_url && (
+              <img
+                src={
+                  primaryProject.logo_url.startsWith("http")
+                    ? primaryProject.logo_url
+                    : `${getApiBaseUrl()}${primaryProject.logo_url}`
+                }
+                alt={`${primaryProject.name} logo`}
+                className="h-10 w-10 rounded-xl object-cover border border-neutral-800 bg-neutral-900 shrink-0"
+              />
+            )}
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2">
+              <span>Welcome back to {primaryProject.name}</span>
+              {primaryProject.verified_badge && (
+                <BadgeCheck className="h-5 w-5 text-sky-400 shrink-0" aria-label="Verified Project" />
+              )}
             </h1>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full bg-[#00ff66]/10 text-[#00ff66] border border-[#00ff66]/30 font-bold">
               <span className="h-1.5 w-1.5 rounded-full bg-[#00ff66] animate-pulse" />

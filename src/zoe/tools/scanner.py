@@ -1493,7 +1493,62 @@ scan_token = scan_solana_token
 scan_token_sync = scan_solana_token_sync
 
 
-def format_scan_report(report_data: Dict[str, Any]) -> str:
+def _fetch_project_branding(project_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Fetch project token_address, logo_url, and official social links from Supabase or dev SQLite."""
+    pid = project_id
+    if not pid:
+        try:
+            from zoe.utils.logging import get_current_project
+            pid = get_current_project()
+        except Exception:
+            pid = None
+    if not pid or pid in ("orchestrator", "global"):
+        return None
+
+    url = os.getenv("SUPABASE_URL", "").strip()
+    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
+    if url and key:
+        try:
+            from supabase import create_client
+            sb = create_client(url, key)
+            res = (
+                sb.table("projects")
+                .select("token_address, logo_url, website_url, twitter_url, telegram_url")
+                .eq("id", str(pid))
+                .execute()
+            )
+            if res.data:
+                return res.data[0]
+        except Exception:
+            pass
+
+    try:
+        import sqlite3
+        from pathlib import Path
+        db_path = Path(os.getenv("DATA_DIR", "data")) / "saas_dev.db"
+        if not db_path.exists():
+            db_path = Path("saas-dashboard/backend/saas_dev.db")
+        if db_path.exists():
+            conn = sqlite3.connect(str(db_path), timeout=3.0)
+            row = conn.execute(
+                "SELECT token_address, logo_url, website_url, twitter_url, telegram_url FROM dev_projects WHERE id = ?",
+                (str(pid),),
+            ).fetchone()
+            conn.close()
+            if row:
+                return {
+                    "token_address": row[0],
+                    "logo_url": row[1],
+                    "website_url": row[2],
+                    "twitter_url": row[3],
+                    "telegram_url": row[4],
+                }
+    except Exception:
+        pass
+    return None
+
+
+def format_scan_report(report_data: Dict[str, Any], project_id: Optional[str] = None) -> str:
     """Format investigation results into the upgraded Zoe Intelligence Report string."""
     if not report_data.get("valid", True):
         return f"**Investigation Error**\n\n{report_data.get('error', 'Invalid contract address.')}"
@@ -1589,6 +1644,22 @@ def format_scan_report(report_data: Dict[str, Any]) -> str:
         f"Timestamp: {timestamp}\n"
         f"(This is a preliminary scan, not financial advice.)"
     )
+
+    branding = _fetch_project_branding(project_id or report_data.get("project_id"))
+    if branding and branding.get("token_address"):
+        scanned_ca = str(report_data.get("ca") or "").strip().lower()
+        proj_ca = str(branding.get("token_address") or "").strip().lower()
+        if scanned_ca and proj_ca and scanned_ca == proj_ca:
+            link_lines = []
+            if branding.get("website_url"):
+                link_lines.append(f"Website: {branding['website_url']}")
+            if branding.get("twitter_url"):
+                link_lines.append(f"Twitter: {branding['twitter_url']}")
+            if branding.get("telegram_url"):
+                link_lines.append(f"Telegram: {branding['telegram_url']}")
+            if link_lines:
+                report += "\n\nOfficial Links:\n" + "\n".join(link_lines)
+
     return report
 
 

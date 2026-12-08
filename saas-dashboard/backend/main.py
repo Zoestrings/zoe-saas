@@ -15,8 +15,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import uuid
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 import asyncio
@@ -469,6 +470,19 @@ def get_dev_db() -> sqlite3.Connection:
     except Exception:
         pass
 
+    for col_def in (
+        "logo_url TEXT",
+        "website_url TEXT",
+        "twitter_url TEXT",
+        "telegram_url TEXT",
+        "verified_badge INTEGER DEFAULT 0",
+    ):
+        try:
+            conn.execute(f"ALTER TABLE dev_projects ADD COLUMN {col_def}")
+            conn.commit()
+        except Exception:
+            pass
+
     return conn
 
 # Initialize FastAPI app
@@ -894,6 +908,11 @@ class ProjectResponse(BaseModel):
     status_error: Optional[str] = None
     created_at: Optional[str] = None
     platform: Optional[str] = "telegram"
+    logo_url: Optional[str] = None
+    website_url: Optional[str] = None
+    twitter_url: Optional[str] = None
+    telegram_url: Optional[str] = None
+    verified_badge: Optional[bool] = False
 
 
 class ConversationLogItem(BaseModel):
@@ -1397,7 +1416,7 @@ def get_projects(current_user: Dict[str, Any] = Depends(get_current_user)):
     try:
         query = (
             client.table("projects")
-            .select("id, owner_id, name, telegram_group_id, token_address, custom_instructions, status, status_error, created_at")
+            .select("*")
         )
         if role != "super_admin":
             query = query.eq("owner_id", owner_id)
@@ -1414,6 +1433,11 @@ def get_projects(current_user: Dict[str, Any] = Depends(get_current_user)):
                 status=r.get("status") or "live",
                 status_error=r.get("status_error"),
                 created_at=str(r.get("created_at")),
+                logo_url=r.get("logo_url"),
+                website_url=r.get("website_url"),
+                twitter_url=r.get("twitter_url"),
+                telegram_url=r.get("telegram_url"),
+                verified_badge=bool(r.get("verified_badge", False)),
             )
             for r in rows
         ]
@@ -3970,6 +3994,120 @@ def list_workflow_templates_endpoint(
     """List available autonomous AI workflow templates and their credit costs."""
     from zoe.agents.workflow_engine import WorkflowEngine
     return WorkflowEngine.list_workflows()
+
+
+@app.get("/api/uploads/logos/{filename}")
+def serve_local_project_logo(filename: str):
+    """Serve locally stored project logo when Supabase Storage is not configured."""
+    safe_name = Path(filename).name
+    logo_path = _backend_data_dir() / "uploads" / "logos" / safe_name
+    if not logo_path.exists():
+        raise HTTPException(status_code=404, detail="Logo not found")
+    return FileResponse(str(logo_path))
+
+
+@app.post("/api/projects/{project_id}/branding", response_model=Dict[str, Any])
+async def update_project_branding(
+    project_id: str,
+    logo: Optional[UploadFile] = File(None),
+    website_url: Optional[str] = Form(None),
+    twitter_url: Optional[str] = Form(None),
+    telegram_url: Optional[str] = Form(None),
+    verified_badge: Optional[bool] = Form(None),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Upload project logo (PNG/JPG, max 2MB) to Supabase Storage and update official social links."""
+    owner_id = str(current_user.get("id", ""))
+    role = str(current_user.get("role", "project_owner"))
+    verify_project_ownership(project_id, owner_id, role)
+
+    client = get_supabase()
+    logo_url: Optional[str] = None
+
+    if logo is not None and logo.filename:
+        content_type = (logo.content_type or "").lower()
+        ext = Path(logo.filename).suffix.lower()
+        if content_type not in ("image/png", "image/jpeg", "image/jpg") and ext not in (".png", ".jpg", ".jpeg"):
+            raise HTTPException(status_code=400, detail="Logo must be a PNG or JPG image.")
+        raw_bytes = await logo.read()
+        if len(raw_bytes) > 2 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Logo file size exceeds 2MB limit.")
+
+        safe_ext = ".png" if ext == ".png" or content_type == "image/png" else ".jpg"
+        storage_name = f"{project_id}_{uuid.uuid4().hex[:8]}{safe_ext}"
+
+        uploaded_to_supabase = False
+        if client:
+            try:
+                bucket = client.storage.from_("project-logos")
+                bucket.upload(
+                    path=storage_name,
+                    file=raw_bytes,
+                    file_options={"content-type": content_type or "image/png", "upsert": "true"},
+                )
+                public_url = bucket.get_public_url(storage_name)
+                if isinstance(public_url, dict):
+                    logo_url = public_url.get("publicUrl") or public_url.get("public_url")
+                else:
+                    logo_url = str(public_url)
+                uploaded_to_supabase = bool(logo_url)
+            except Exception as exc:
+                print(f"[WARNING] Supabase Storage upload failed, using local fallback: {exc}")
+
+        if not uploaded_to_supabase:
+            logos_dir = _backend_data_dir() / "uploads" / "logos"
+            logos_dir.mkdir(parents=True, exist_ok=True)
+            (logos_dir / storage_name).write_bytes(raw_bytes)
+            logo_url = f"/api/uploads/logos/{storage_name}"
+
+    update_fields: Dict[str, Any] = {}
+    if logo_url is not None:
+        update_fields["logo_url"] = logo_url
+    if website_url is not None:
+        update_fields["website_url"] = website_url.strip() or None
+    if twitter_url is not None:
+        update_fields["twitter_url"] = twitter_url.strip() or None
+    if telegram_url is not None:
+        update_fields["telegram_url"] = telegram_url.strip() or None
+    if verified_badge is not None and role == "super_admin":
+        update_fields["verified_badge"] = bool(verified_badge)
+
+    if client:
+        try:
+            if update_fields:
+                client.table("projects").update(update_fields).eq("id", project_id).execute()
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to update project branding: {exc}")
+    else:
+        conn = get_dev_db()
+        if update_fields:
+            assignments = ", ".join(f"{k} = ?" for k in update_fields.keys())
+            values = [
+                (1 if v else 0) if k == "verified_badge" else v
+                for k, v in update_fields.items()
+            ]
+            values.append(project_id)
+            conn.execute(f"UPDATE dev_projects SET {assignments} WHERE id = ?", tuple(values))
+            conn.commit()
+
+    return {"status": "saved", "project_id": project_id, **update_fields}
+
+
+@app.patch("/api/admin/projects/{project_id}/verify", response_model=Dict[str, Any])
+def admin_verify_project_badge(
+    project_id: str,
+    verified: bool = True,
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Super Admin: approve or revoke a project's verified_badge."""
+    client = get_supabase()
+    if client:
+        client.table("projects").update({"verified_badge": bool(verified)}).eq("id", project_id).execute()
+    else:
+        conn = get_dev_db()
+        conn.execute("UPDATE dev_projects SET verified_badge = ? WHERE id = ?", (1 if verified else 0, project_id))
+        conn.commit()
+    return {"status": "updated", "project_id": project_id, "verified_badge": bool(verified)}
 
 
 @app.post("/api/workflows/execute", response_model=Dict[str, Any])

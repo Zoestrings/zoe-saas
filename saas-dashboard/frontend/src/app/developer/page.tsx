@@ -27,7 +27,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { api } from "@/lib/api"
+import { api, getApiBaseUrl } from "@/lib/api"
 
 interface ApiKeyItem {
   id: string
@@ -44,6 +44,8 @@ export default function DeveloperPortalPage() {
   const [creating, setCreating] = useState(false)
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [activeTab, setActiveTab] = useState<"keys" | "docs">("keys")
+  const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null)
   const [usage, setUsage] = useState<{
     total_requests: number
     total_credits_used: number
@@ -127,17 +129,98 @@ export default function DeveloperPortalPage() {
           </div>
         </div>
 
-        <Link href="/developer/docs">
+        <div className="flex items-center gap-2">
           <Button
-            variant="outline"
+            type="button"
+            variant={activeTab === "keys" ? "default" : "outline"}
             size="sm"
-            className="border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-white text-xs h-9 px-4 rounded-full cursor-pointer"
+            onClick={() => setActiveTab("keys")}
+            className={
+              activeTab === "keys"
+                ? "bg-[#00ff66] hover:bg-[#00e65c] text-black font-bold text-xs h-9 px-4 rounded-full cursor-pointer"
+                : "border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-white text-xs h-9 px-4 rounded-full cursor-pointer"
+            }
           >
-            <BookOpen className="h-3.5 w-3.5 mr-1.5 text-[#00ff66]" />
-            API Documentation
+            <Key className="h-3.5 w-3.5 mr-1.5" />
+            Keys &amp; Usage
           </Button>
-        </Link>
+          <Button
+            type="button"
+            variant={activeTab === "docs" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setActiveTab("docs")}
+            className={
+              activeTab === "docs"
+                ? "bg-[#00ff66] hover:bg-[#00e65c] text-black font-bold text-xs h-9 px-4 rounded-full cursor-pointer"
+                : "border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-white text-xs h-9 px-4 rounded-full cursor-pointer"
+            }
+          >
+            <BookOpen className="h-3.5 w-3.5 mr-1.5" />
+            Documentation
+          </Button>
+        </div>
       </div>
+
+      {activeTab === "docs" ? (
+        <div className="space-y-6">
+          {[
+            {
+              id: "chat",
+              title: "POST /api/v1/chat (2 Credits)",
+              desc: "Query the Zoe intelligence engine with natural language.",
+              curl: `curl -X POST "${getApiBaseUrl()}/api/v1/chat" \\\n  -H "Authorization: Bearer zoe_sk_YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"prompt": "What is SOL price?"}'`,
+              python: `import requests\n\nres = requests.post(\n    "${getApiBaseUrl()}/api/v1/chat",\n    headers={"Authorization": "Bearer zoe_sk_YOUR_KEY"},\n    json={"prompt": "What is SOL price?"},\n)\nprint(res.json())`,
+            },
+            {
+              id: "scan",
+              title: "POST /api/v1/scan (15 Credits)",
+              desc: "Run an on-chain contract security & liquidity scan.",
+              curl: `curl -X POST "${getApiBaseUrl()}/api/v1/scan" \\\n  -H "Authorization: Bearer zoe_sk_YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"contract_address": "So11111111111111111111111111111111111111112"}'`,
+              python: `import requests\n\nres = requests.post(\n    "${getApiBaseUrl()}/api/v1/scan",\n    headers={"Authorization": "Bearer zoe_sk_YOUR_KEY"},\n    json={"contract_address": "So11111111111111111111111111111111111111112"},\n)\nprint(res.json())`,
+            },
+            {
+              id: "audit",
+              title: "POST /api/v1/audit (50 Credits)",
+              desc: "Audit Solidity or Rust smart contract source code for vulnerabilities.",
+              curl: `curl -X POST "${getApiBaseUrl()}/api/v1/audit" \\\n  -H "Authorization: Bearer zoe_sk_YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"code": "pragma solidity ^0.8.20; contract Vault {}"}'`,
+              python: `import requests\n\nres = requests.post(\n    "${getApiBaseUrl()}/api/v1/audit",\n    headers={"Authorization": "Bearer zoe_sk_YOUR_KEY"},\n    json={"code": "pragma solidity ^0.8.20; contract Vault {}"},\n)\nprint(res.json())`,
+            },
+          ].map((ep) => (
+            <Card key={ep.id} className="bg-[#121212] border-neutral-800 rounded-3xl shadow-2xl">
+              <CardHeader>
+                <CardTitle className="text-base font-bold text-white font-mono">{ep.title}</CardTitle>
+                <CardDescription className="text-xs text-neutral-400">{ep.desc}</CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {[
+                  { label: "cURL", code: ep.curl, k: `${ep.id}-curl` },
+                  { label: "Python", code: ep.python, k: `${ep.id}-py` },
+                ].map((s) => (
+                  <div key={s.k} className="rounded-2xl bg-neutral-950 border border-neutral-800 p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-mono uppercase text-[#00ff66] font-bold">{s.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(s.code)
+                          setCopiedSnippet(s.k)
+                          setTimeout(() => setCopiedSnippet(null), 2000)
+                        }}
+                        className="text-[11px] text-neutral-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSnippet === s.k ? <Check className="h-3 w-3 text-[#00ff66]" /> : <Copy className="h-3 w-3" />}
+                        <span>{copiedSnippet === s.k ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                    <pre className="text-xs font-mono text-neutral-300 overflow-x-auto whitespace-pre">{s.code}</pre>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <>
 
       {/* One-Time Plaintext Key Reveal Alert */}
       {revealedKey && (
@@ -289,6 +372,8 @@ export default function DeveloperPortalPage() {
           </CardContent>
         </Card>
       </div>
+        </>
+      )}
     </div>
   )
 }

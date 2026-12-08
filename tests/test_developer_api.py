@@ -32,6 +32,7 @@ def dev_api_client(tmp_path: Path, monkeypatch):
     conn.commit()
 
     monkeypatch.setattr(backend_main, "get_supabase", lambda: None)
+    monkeypatch.setattr(CreditManager, "_get_supabase", classmethod(lambda cls: None))
     backend_main.app.dependency_overrides[backend_main.get_current_user] = lambda: {
         "id": "dev_user_001",
         "email": "dev@zoe.ai",

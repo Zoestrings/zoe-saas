@@ -25,7 +25,8 @@ import {
   Menu,
   X,
   ShieldCheck,
-  ChevronRight
+  ChevronRight,
+  Code2
 } from "lucide-react"
 import { getToken, getUser, removeToken, isSuperAdmin, User, api, EntitlementResponse } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -154,6 +155,7 @@ export default function OwnerLayout({
       title: "Account & Billing",
       items: [
         { label: "Credits & Billing", href: "/owner/billing", icon: CreditCard },
+        { label: "Developer API", href: "/developer", icon: Code2 },
         { label: "Team & Invoices", href: "/owner/workspace", icon: Users },
         { label: "Organization Settings", href: "/settings", icon: Settings },
       ],

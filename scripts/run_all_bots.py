@@ -693,6 +693,24 @@ async def start_orchestrator(
         byob_task = asyncio.create_task(watch_for_new_bots())
         tasks.append(byob_task)
 
+        # Automated 24-hour Backup Cron Task
+        async def _daily_backup_loop() -> None:
+            from scripts.backup import run_backup
+
+            while not shutdown_event.is_set():
+                try:
+                    await asyncio.to_thread(run_backup)
+                except Exception as exc:
+                    logger.error("Daily automated backup failed: %s", exc)
+
+                elapsed = 0
+                while elapsed < 86400 and not shutdown_event.is_set():
+                    await asyncio.sleep(5.0)
+                    elapsed += 5
+
+        backup_task = asyncio.create_task(_daily_backup_loop())
+        tasks.append(backup_task)
+
         # Stage F: Dynamic Integration Sync Loop (kills disconnected bots from platform_integrations)
         async def _integration_sync_loop() -> None:
             import os

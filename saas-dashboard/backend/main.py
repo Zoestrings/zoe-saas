@@ -6672,6 +6672,82 @@ def admin_adjust_credits_endpoint(
     return {"success": True, "message": msg, "new_balance": new_bal}
 
 
+@app.get("/api/admin/backup/status", response_model=Dict[str, Any])
+def get_admin_backup_status(
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Super Admin: retrieve the latest backup status and timestamp from system_logs."""
+    client = get_supabase()
+    if client:
+        try:
+            res = (
+                client.table("system_logs")
+                .select("status, message, metadata_json, created_at")
+                .eq("event_type", "system_backup")
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                row = res.data[0]
+                return {
+                    "last_backup": row.get("created_at"),
+                    "status": row.get("status") or "Success",
+                    "message": row.get("message"),
+                    "metadata": row.get("metadata_json") or {},
+                }
+        except Exception:
+            pass
+
+    try:
+        conn = get_dev_db()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS dev_system_logs (
+                id TEXT PRIMARY KEY,
+                event_type TEXT NOT NULL,
+                status TEXT NOT NULL,
+                message TEXT NOT NULL,
+                metadata_json TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        row = conn.execute(
+            "SELECT status, message, metadata_json, created_at FROM dev_system_logs WHERE event_type = 'system_backup' ORDER BY created_at DESC LIMIT 1"
+        ).fetchone()
+        if row:
+            return {
+                "last_backup": row[3],
+                "status": row[0],
+                "message": row[1],
+                "metadata": json.loads(row[2] or "{}"),
+            }
+    except Exception:
+        pass
+
+    return {"last_backup": None, "status": "Never Run", "message": "No backups recorded yet."}
+
+
+@app.post("/api/admin/backup/run", response_model=Dict[str, Any])
+def run_admin_backup_now(
+    current_user: Dict[str, Any] = Depends(require_super_admin),
+):
+    """Super Admin: immediately trigger an automated backup archive."""
+    scripts_dir = Path(__file__).resolve().parent.parent.parent / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    import backup as backup_script
+
+    result = backup_script.run_backup(data_dir=_backend_data_dir())
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=result.get("error", "Backup failed"),
+        )
+    return result
+
+
 @app.get("/api/admin/billing/overview", response_model=Dict[str, Any])
 def get_admin_billing_overview(
     current_user: Dict[str, Any] = Depends(require_super_admin),

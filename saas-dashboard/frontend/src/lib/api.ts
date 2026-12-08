@@ -874,7 +874,7 @@ export const api = {
       try {
         const err = await res.json()
         msg = err.detail || err.message || msg
-      } catch {}
+      } catch { }
       throw new Error(msg)
     }
     return res.json()
@@ -1466,6 +1466,14 @@ export const api = {
     recent_credit_transactions: any[]
   }> {
     return apiRequest("/api/admin/billing/overview", { method: "GET" })
+  },
+
+  async getAdminBackupStatus(): Promise<{ last_backup: string | null; status: string; message?: string }> {
+    return apiRequest("/api/admin/backup/status", { method: "GET" })
+  },
+
+  async runAdminBackup(): Promise<{ success: boolean; status: string; archive_name: string; timestamp: string }> {
+    return apiRequest("/api/admin/backup/run", { method: "POST" })
   },
 
   async adminAdjustCredits(targetUserId: string, amount: number, reason: string): Promise<any> {

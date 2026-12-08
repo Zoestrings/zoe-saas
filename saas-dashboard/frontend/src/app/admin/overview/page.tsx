@@ -202,6 +202,11 @@ export default function ZoeDashboard() {
   const [systemUptime, setSystemUptime] = useState("99.9%")
   const [chartData, setChartData] = useState<Array<{ date: string; value: number }>>([])
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [backupStatus, setBackupStatus] = useState<{ last_backup: string | null; status: string; message?: string }>({
+    last_backup: null,
+    status: "Never Run",
+  })
+  const [runningBackup, setRunningBackup] = useState(false)
   const [agentLedger, setAgentLedger] = useState<{
     id: string
     agent_name: string
@@ -218,6 +223,13 @@ export default function ZoeDashboard() {
       api
         .getAdminAgentLedger(10)
         .then((entries) => setAgentLedger(Array.isArray(entries) ? entries : []))
+        .catch(() => {})
+
+      api
+        .getAdminBackupStatus()
+        .then((bRes) => {
+          if (bRes) setBackupStatus(bRes)
+        })
         .catch(() => {})
 
       try {
@@ -661,6 +673,57 @@ export default function ZoeDashboard() {
                   </span>
                 </button>
               </Link>
+            </div>
+          </article>
+
+          <article className="panel activity-panel">
+            <div className="panel-heading">
+              <h2>System Backups</h2>
+              <button
+                type="button"
+                disabled={runningBackup}
+                onClick={async () => {
+                  setRunningBackup(true)
+                  try {
+                    const res = await api.runAdminBackup()
+                    setBackupStatus({
+                      last_backup: res.timestamp,
+                      status: res.status || "Success",
+                      message: `Archived ${res.archive_name}`,
+                    })
+                  } catch {
+                    setBackupStatus((prev) => ({ ...prev, status: "Failed" }))
+                  } finally {
+                    setRunningBackup(false)
+                  }
+                }}
+                className="range-button cursor-pointer"
+              >
+                {runningBackup ? "Backing up..." : "Run Backup Now"}
+              </button>
+            </div>
+            <div className="activity-list">
+              <div className="activity-row">
+                <span className="activity-icon telegram">
+                  <ShieldCheck size={15} />
+                </span>
+                <span>
+                  Last Backup:{" "}
+                  {backupStatus.last_backup
+                    ? new Date(backupStatus.last_backup).toLocaleString()
+                    : "Never Run"}
+                </span>
+                <small>{backupStatus.status}</small>
+              </div>
+              {backupStatus.message && (
+                <div className="activity-row">
+                  <span className="activity-icon discord">
+                    <Zap size={15} />
+                  </span>
+                  <span>{backupStatus.message}</span>
+                  <small>24h Cron</small>
+                </div>
+              )}
             </div>
           </article>
         </section>
